@@ -746,7 +746,7 @@ function logEvent_(d) {
   // إذا أعاد المعلم ضبط التقدّم، يُتجاهل تقدّم الأجهزة التي لم تعلم بذلك بعد
   const stale = od.reset && Number(nd.resetSeen || 0) < Number(od.reset);
   const detail = stale ? od : { stages: orArr_(od.stages, nd.stages, 4), games: orArr_(od.games, nd.games, 2),
-    reset: od.reset || 0, passedAt: minPos_(od.passedAt, nd.passedAt), lx: mergeLx_(od.lx, nd.lx), wk: mergeWk_(od.wk, nd.wk) };
+    reset: od.reset || 0, passedAt: minPos_(od.passedAt, nd.passedAt), lx: mergeLx_(od.lx, nd.lx), wk: mergeWk_(od.wk, nd.wk), me: mergeMe_(od.me, nd.me) };
   const cp = stale ? 0 : num_(d.progress) || 0, op = Number(old.progress) || 0;
   st.getRange(r, 4, 1, 7).setValues([[
     cp >= op ? clean_(d.position, 80) : old.position,
@@ -1227,6 +1227,21 @@ function mergeWk_(a, b) {
   if (!a || !b) return a || b || null;
   if (a.id !== b.id) return a.id > b.id ? a : b;
   return { id: a.id, pts: Math.max(a.pts, b.pts), prevId: a.prevId || b.prevId, prev: Math.max(a.prev, b.prev) };
+}
+// حالة الطالب اليومية من أجهزته (الإصدار 15): الهدف، عدّاد اليوم، أيام التدريب، حروف المراجعة، الهدايا، أبطال الأسبوع
+function mergeMe_(a, b) {
+  a = a && typeof a === "object" ? a : {}; b = b && typeof b === "object" ? b : {};
+  const day = (x) => x && /^\d{4}-\d\d-\d\d$/.test(String(x.d)) ? { d: String(x.d), n: Math.max(0, Math.min(99, Number(x.n) || 0)) } : null;
+  const ta = day(a.today), tb = day(b.today);
+  const today = !ta || !tb ? ta || tb : ta.d !== tb.d ? (ta.d > tb.d ? ta : tb) : { d: ta.d, n: Math.max(ta.n, tb.n) };
+  const goalB = (Number(b.goalAt) || 0) >= (Number(a.goalAt) || 0);
+  const days = [...new Set([].concat(a.days || [], b.days || []).map(String).filter(x => /^\d{4}-\d\d-\d\d$/.test(x)))].sort().slice(-60);
+  const miss = {}; Object.keys(b.miss || a.miss || {}).slice(0, 40).forEach(k => { if (String(k).length <= 2) miss[k] = Math.max(1, Math.min(3, Number((b.miss || a.miss)[k]) || 1)); });
+  const ints = (x) => (Array.isArray(x) ? x : []).map(Number).filter(n => n >= 1 && n <= 5);
+  const champ = []; [].concat(a.champ || [], b.champ || []).forEach(c => { if (c && /^\d{4}-\d\d-\d\d$/.test(String(c.wk)) && !champ.some(x => x.wk === c.wk)) champ.push({ wk: String(c.wk), r: Math.max(1, Math.min(3, Number(c.r) || 3)) }); });
+  return { goal: [2, 3, 5].includes(Number(goalB ? b.goal : a.goal)) ? Number(goalB ? b.goal : a.goal) : Number(a.goal || b.goal) || 0,
+    goalAt: Math.max(Number(a.goalAt) || 0, Number(b.goalAt) || 0), today, days, miss,
+    gifts: [...new Set(ints(a.gifts).concat(ints(b.gifts)))], champ: champ.slice(-60) };
 }
 function weekOf_(back) {
   const tz = Session.getScriptTimeZone(), d = new Date();

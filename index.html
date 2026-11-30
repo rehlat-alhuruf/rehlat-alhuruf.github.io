@@ -1278,7 +1278,7 @@ function report(activity, score, total, silent, answers) {
     sid: P.id, name: P.name, group: P.group || "", username: P.username || "", lesson: CUR, activity,
     score: score == null ? "" : score, total: total == null ? "" : total,
     position: position(), progress: progressPct(), best: P.l1.best, tries: P.l1.tries,
-    detail: { stages: P.l1.stages, games: P.l1.games, resetSeen: P.l1.resetSeen || 0, passedAt: P.l1.passedAt || 0, lx: P.lx || {}, wk: P.wk || null }, ts: new Date().toISOString()
+    detail: { stages: P.l1.stages, games: P.l1.games, resetSeen: P.l1.resetSeen || 0, passedAt: P.l1.passedAt || 0, lx: P.lx || {}, wk: P.wk || null, me: meState() }, ts: new Date().toISOString()
   });
   if (DB.queue.length > 500) DB.queue = DB.queue.slice(-500);
   save(); flush();
@@ -1324,8 +1324,22 @@ function removeLocal(id, notify) {
   save();
 }
 /* يطبّق ما في السجل على الطالب المحلي (الاسم، الحلقة، المعلم، اسم المستخدم، التقدّم) */
+// حالة الطالب اليومية تُرسل إلى السجل لتتزامن بين أجهزته (الهدف، عدّاد اليوم، أيام السلسلة، المراجعة، الهدايا)
+const meState = () => ({ goal: P.goal || 0, goalAt: P.goalAt || 0, today: P.today || null, days: (P.days || []).slice(-60), miss: P.miss || {}, gifts: P.gifts || [], champ: P.champ || [] });
+function mergeMine(me, d) {
+  const m = d.me || {}, w = d.wk;
+  if (m.goal && !me.goal) me.goal = m.goal;
+  if (m.goalAt && (!me.goalAt || m.goalAt > me.goalAt)) { me.goal = m.goal; me.goalAt = m.goalAt; }
+  if (m.today && m.today.d) { if (!me.today || m.today.d > me.today.d || (m.today.d === me.today.d && m.today.n > me.today.n)) me.today = { d: m.today.d, n: Number(m.today.n) || 0 }; }
+  if (Array.isArray(m.days)) me.days = [...new Set((me.days || []).concat(m.days))].sort().slice(-400);
+  if (m.miss && !me.miss) me.miss = m.miss;
+  if (Array.isArray(m.gifts)) me.gifts = [...new Set((me.gifts || []).concat(m.gifts))];
+  if (Array.isArray(m.champ)) { me.champ = me.champ || []; m.champ.forEach(c => { if (c && !me.champ.some(x => x.wk === c.wk)) me.champ.push(c); }); }
+  if (w && w.id) { if (!me.wk || w.id > me.wk.id) me.wk = w; else if (w.id === me.wk.id && w.pts > me.wk.pts) me.wk.pts = w.pts; }
+}
 function applyServer(me, s) {
   const d = s.detail || {};
+  mergeMine(me, d);
   if (s.name) me.name = String(s.name);
   if (s.username) me.username = String(s.username);
   me.group = String(s.group || "");
@@ -1559,6 +1573,9 @@ function Login() {
 // دخول طالب من السجل (بعد اسم المستخدم، والرمز إن كان له رمز)
 function enterStudent(s, keep) {
   const st = { id: String(s.sid), name: "", group: "", username: "", l1: blankL1(), seen: Date.now(), temp: !keep };
+  // يبقى ما على هذا الجهاز من حالة اليوم (الهدف والعدّاد والسلسلة…) عند الدخول من جديد
+  const old = DB.students[st.id]; if (old) ["goal", "goalAt", "today", "days", "miss", "gifts", "champ", "wk", "lx"].forEach(k => { if (old[k] != null) st[k] = old[k]; });
+  if (old && old.l1) st.l1 = old.l1;
   applyServer(st, s);
   DB.students[st.id] = st; DB.current = st.id; setSession(st.id); P = st; TEACHER = null; save();
   screen.pinFor = null; screen.pin = "";
@@ -2571,7 +2588,7 @@ $app.addEventListener("click", (e) => {
   }
   if (e.target.closest("#signout")) return signOut();
   if (e.target.closest("#story")) return showIntro();
-  if (e.target.closest("#goalbtn")) { const G = [2, 3, 5]; P.goal = G[(G.indexOf(goalOf()) + 1) % G.length]; save(); toast("🎯 هدفك اليومي: " + P.goal + " تمارين"); return render(); }
+  if (e.target.closest("#goalbtn")) { const G = [2, 3, 5]; P.goal = G[(G.indexOf(goalOf()) + 1) % G.length]; P.goalAt = Date.now(); save(); syncUp(); toast("🎯 هدفك اليومي: " + P.goal + " تمارين"); return render(); }
   if (e.target.closest("#reviewbtn")) return startReview();
   const gf = e.target.closest("[data-gift]"); if (gf) return openGift(+gf.dataset.gift);
   const sc = e.target.closest("[data-scroll]");
