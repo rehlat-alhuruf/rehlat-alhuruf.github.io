@@ -12,7 +12,7 @@
 const ADMIN_USERNAME = "admin";
 const ADMIN_PASSWORD = "غير-هذه-الكلمة";
 
-const VERSION = 14;
+const VERSION = 15;
 const STUDENTS = "الطلاب";
 const EVENTS = "سجل النشاط";
 const TEACHERS = "المعلمون";
@@ -396,7 +396,7 @@ function parentCmd_(d) {
       });
       notes.sort((a, b) => (Date.parse(b.ts) || 0) - (Date.parse(a.ts) || 0));
       const reqs = requests_().filter(x => x.pid === p.pid).slice(-10).reverse().map(x => ({ id: x.id, ts: x.ts, name: x.name, group: x.group, username: x.username, status: x.status }));
-      return { ok: true, me, lastSeen: p.lastSeen, children: kids.map(s => Object.assign(publicStudent_(s, te), { position: s.position, progress: s.progress, lastSeen: s.lastSeen, reportKey: s.reportKey, pin: s.pin })),
+      return { ok: true, me, lastSeen: p.lastSeen, children: kids.map(s => Object.assign(publicStudent_(s, te), { position: s.position, progress: s.progress, lastSeen: s.lastSeen, reportKey: s.reportKey, pin: s.pin, week: weekRank_(st, s.sid) })),
         notes: notes.slice(0, 60), requests: reqs, groups: allGroups_(te, gr), version: VERSION };
     }
     case "parent.seen": parentsSheet_().getRange(p.row, 8).setValue(Date.now()); return { ok: true };
@@ -746,7 +746,7 @@ function logEvent_(d) {
   // إذا أعاد المعلم ضبط التقدّم، يُتجاهل تقدّم الأجهزة التي لم تعلم بذلك بعد
   const stale = od.reset && Number(nd.resetSeen || 0) < Number(od.reset);
   const detail = stale ? od : { stages: orArr_(od.stages, nd.stages, 4), games: orArr_(od.games, nd.games, 2),
-    reset: od.reset || 0, passedAt: minPos_(od.passedAt, nd.passedAt), lx: mergeLx_(od.lx, nd.lx) };
+    reset: od.reset || 0, passedAt: minPos_(od.passedAt, nd.passedAt), lx: mergeLx_(od.lx, nd.lx), wk: mergeWk_(od.wk, nd.wk) };
   const cp = stale ? 0 : num_(d.progress) || 0, op = Number(old.progress) || 0;
   st.getRange(r, 4, 1, 7).setValues([[
     cp >= op ? clean_(d.position, 80) : old.position,
@@ -1196,6 +1196,7 @@ function doGet_(e) {
   const { st, te, gr } = sheets_();
   if (p.action === "groups") return json_({ groups: allGroups_(te, gr), teachers: groupTeacher_(te) });
   if (p.action === "report") return json_(parentReport_(st, te, String(p.k || "")));
+  if (p.action === "board") { if (overLimit_("lookup", "")) return json_({ error: "rate_limited" }); return json_(weekBoard_(st, String(p.sid || "").replace(/\D/g, ""))); }
   if (p.action === "bank") return json_(bankGet_(String(p.keys || "")));
   if (p.action === "voice") return json_(bestVoice_(String(p.k || "")));
   if (p.action === "student") {
@@ -1216,6 +1217,47 @@ function doGet_(e) {
     return json_({ student: publicStudent_(readStudent_(st, r), te) });
   }
   return json_({ ok: true, app: "rehlat-al-huruf", version: VERSION });
+}
+
+/* ---------- ترتيب الحلقة الأسبوعي (الإصدار 15) ---------- */
+// نقاط الأسبوع يحسبها جهاز الطالب ويرسلها في التفاصيل: { id: "سبت الأسبوع", pts, prevId, prev }
+function cleanWk_(w) { return w && /^\d{4}-\d\d-\d\d$/.test(String(w.id)) ? { id: String(w.id), pts: Math.max(0, Math.min(5000, Number(w.pts) || 0)), prevId: /^\d{4}-\d\d-\d\d$/.test(String(w.prevId || "")) ? String(w.prevId) : "", prev: Math.max(0, Math.min(5000, Number(w.prev) || 0)) } : null; }
+function mergeWk_(a, b) {
+  a = cleanWk_(a); b = cleanWk_(b);
+  if (!a || !b) return a || b || null;
+  if (a.id !== b.id) return a.id > b.id ? a : b;
+  return { id: a.id, pts: Math.max(a.pts, b.pts), prevId: a.prevId || b.prevId, prev: Math.max(a.prev, b.prev) };
+}
+function weekOf_(back) {
+  const tz = Session.getScriptTimeZone(), d = new Date();
+  const dow = Number(Utilities.formatDate(d, tz, "u")) % 7; // 1=الاثنين … 6=السبت، 7=الأحد ← 0
+  const since = (dow + 1) % 7 + (back ? 7 : 0);
+  return Utilities.formatDate(new Date(d.getTime() - since * 864e5), tz, "yyyy-MM-dd");
+}
+const wkPts_ = (wk, id) => !wk ? 0 : wk.id === id ? wk.pts : wk.prevId === id ? wk.prev : 0;
+function groupWeek_(rows, week, last) {
+  return rows.map(s => { const w = cleanWk_((s.detail || {}).wk); return { sid: s.sid, name: s.name, p: wkPts_(w, week), lp: wkPts_(w, last) }; });
+}
+// ترتيب طالب في حلقته هذا الأسبوع (لصفحة وليّ الأمر)
+function weekRank_(st, sid) {
+  try { const b = weekBoard_(st, sid); if (!b.rows) return null;
+    const rows = b.rows.slice().sort((x, y) => y.p - x.p), i = rows.findIndex(r => r.me);
+    return { pts: i >= 0 ? rows[i].p : 0, rank: i + 1, of: rows.length, total: rows.reduce((t, r) => t + r.p, 0), target: b.target };
+  } catch (e) { return null; }
+}
+function weekBoard_(st, sid) {
+  if (!/^[1-9]\d{7}$/.test(sid)) return { error: "not_found" };
+  const last = st.getLastRow(); if (last < 2) return { error: "not_found" };
+  const all = st.getRange(2, 1, last - 1, NCOL).getValues().map(studentObj_);
+  const me = all.find(s => s.sid === sid); if (!me || !me.group) return { error: "not_found" };
+  const week = weekOf_(0), prev = weekOf_(1);
+  const g = groupWeek_(all.filter(s => s.group === me.group), week, prev);
+  const lastTop = g.filter(x => x.lp > 0).sort((a, b) => b.lp - a.lp).slice(0, 3);
+  const lr = lastTop.findIndex(x => x.sid === sid);
+  // الاسم الأول فقط، حفاظاً على الخصوصية
+  return { week, group: me.group, target: Math.max(30, g.length * 25),
+    rows: g.map(x => ({ n: first_(x.name), p: x.p, me: x.sid === sid || undefined })),
+    last: lastTop.map(x => ({ n: first_(x.name), p: x.lp })), lastWeek: prev, lastRank: lr >= 0 ? lr + 1 : 0 };
 }
 
 /* ---------- تقرير ولي الأمر (عام، بالرمز الخاص فقط) ---------- */

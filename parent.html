@@ -243,6 +243,7 @@ function renderHome() {
       <div class="bar"><i style="width:${pct}%"></i></div>
       <p class="muted">أين وصل: <b>${esc(c.position || "لم يبدأ بعد")}</b></p>
       <div class="facts"><div><b>${passed}</b><span>شهادة درس</span></div><div><b>${hw}</b><span>واجب حديث</span></div><div><b>${c.lastSeen ? esc(ago(c.lastSeen)) : "—"}</b><span>آخر تدريب</span></div></div>
+      ${c.week ? `<p class="muted">🏆 هذا الأسبوع: <b>${c.week.pts} نقطة</b>${c.week.pts ? ` · ترتيبه <b>${c.week.rank} من ${c.week.of}</b> في حلقته` : ""} · هدف الحلقة معاً: ${c.week.total} من ${c.week.target}</p>` : ""}
       <div class="login-info"><span class="muted">دخول الطالب:</span><span>اسم المستخدم <b dir="auto">${esc(c.username)}</b></span>
         <span>الرمز <b dir="ltr">${c.pin ? (S.showPin[c.sid] ? esc(c.pin) : "••••") : "—"}</b> ${c.pin ? `<button class="linkbtn" data-pin="${esc(c.sid)}">${S.showPin[c.sid] ? "إخفاء" : "إظهار"}</button>` : ""}</span></div>
       <div class="row"><a class="btn gold small" href="report.html#${esc(c.reportKey)}">📄 التقرير الكامل والشهادات</a>

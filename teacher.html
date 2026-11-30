@@ -79,6 +79,7 @@ td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .chip.idle { background: #eef0f8; color: var(--soft); }
 .chip.adm { background: #e7e3ff; color: var(--violet); }
 .chip.grp { background: #f3dbff; color: #5b2a73; }
+.wkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; } .wkbox { border: 1px solid var(--line, #dfe1f0); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 4px; } .wkbox ol { list-style: none; margin: 0; padding: 0; } .wkbox li { display: flex; gap: 6px; padding: 3px 0; } .wkbox li b { margin-inline-start: auto; }
 .detail { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .steps { display: flex; flex-wrap: wrap; gap: 8px; }
 .steps span { padding: 6px 12px; border-radius: 10px; background: #eef0f8; color: var(--soft); font-weight: 700; font-size: .9rem; }
@@ -185,8 +186,21 @@ function lessonOf(s, n) {
   const x = (d.lx || {})[n] || {};
   return { stages: x.stages || [], games: x.games || [], best: Number(x.best) || 0, tries: Number(x.tries) || 0, passedAt: x.passedAt };
 }
+// ترتيب الأسبوع (الإصدار 15): النقاط يرسلها جهاز الطالب في التفاصيل، والأسبوع يبدأ السبت
+function weekIdT() { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 1) % 7); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function weekBoardPanel(scope) {
+  const w = weekIdT(), pts = (s) => { const k = (s.detail || {}).wk; return !k ? 0 : k.id === w ? Number(k.pts) || 0 : 0; };
+  const groups = [...new Set(scope.map(s => s.group).filter(Boolean))];
+  if (!groups.length) return "";
+  const M = ["🥇", "🥈", "🥉"];
+  return `<div class="panel"><h2>🏆 ترتيب الأسبوع <span class="muted">(منذ السبت)</span></h2><div class="wkgrid">${groups.map(g => {
+    const rows = scope.filter(s => s.group === g).map(s => ({ s, p: pts(s) })).sort((a, b) => b.p - a.p);
+    const total = rows.reduce((t, r) => t + r.p, 0), target = Math.max(30, rows.length * 25);
+    return `<div class="wkbox"><b>${esc(g)}</b><small class="muted">هدف الحلقة: ${total} من ${target} نقطة</small><ol>${rows.slice(0, 5).map((r, i) => `<li><span>${r.p ? M[i] || i + 1 : "·"}</span> ${esc(r.s.name)} <b>${r.p}</b></li>`).join("")}</ol></div>`;
+  }).join("")}</div></div>`;
+}
 const passedList = (s) => LESSONS_T.filter(L => lessonOf(s, L.n).best >= 8).map(L => L.n);
-const NEED_VERSION = 14;
+const NEED_VERSION = 15;
 // عدد الخطوات المنجزة في درس (المراحل + اللعبتان + الاختبار)
 function stepsDone(s, L) {
   const x = lessonOf(s, L.n);
@@ -489,6 +503,7 @@ function studentsTab() {
     <button class="tile care ${UI.care ? "on" : ""}" id="carebtn" aria-pressed="${!!UI.care}"><b>${care}</b><span>يحتاج متابعة ${UI.care ? "· يُعرض الآن" : "· اضغط للعرض"}</span></button>
     <div class="tile"><b>${avg}%</b><span>متوسط الإنجاز</span></div>
   </div>
+  ${weekBoardPanel(scope)}
   <div class="panel lessonsum"><h2>النجاح في الدروس</h2><div class="sumrow">${LESSONS_T.map(L => {
     const ok = scope.filter(s => lessonOf(s, L.n).best >= 8).length, on = scope.filter(s => lessonState(s, L).k === "prog").length;
     return `<div class="sum"><span class="muted">الدرس ${ORD[L.n - 1]}</span><b>${esc(L.title)}</b>

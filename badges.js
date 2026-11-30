@@ -58,6 +58,14 @@
     // الألعاب: أحجية تكتمل قطعة بعد قطعة
     puzzle: k => { const P = "M0 0 H7 Q7 -4 10 -4 Q13 -4 13 0 H20 V7 Q24 7 24 10 Q24 13 20 13 V20 H0 Z", pos = [[50, 35], [34, 35], [50, 51], [34, 51]], cols = [G, W, W, G];
       return `<g>${pos.map(([x, y], i) => `<path transform="translate(${x} ${y}) scale(.8)" d="${P}" fill="${i < k ? cols[i] : "none"}" stroke="${i < k ? "none" : W}" stroke-width="2.4" stroke-dasharray="3 3" opacity="${i < k ? 1 : .6}"/>`).join("")}</g>`; },
+    // جوهرة المستوى (هدية نادرة): ماسة مضلّعة ورقم المستوى
+    gem: n => `<path d="M37 40 L43 33 H57 L63 40 L50 64 Z" fill="#7fd3ff"/><path d="M37 40 H63 M43 33 L47 40 L50 64 L53 40 L57 33" fill="none" stroke="#fff" stroke-width="1.3" opacity=".8"/>
+      <path d="M43 33 L47 40 H37 Z" fill="#bfeaff"/><path d="M57 33 L53 40 H63 Z" fill="#3fa9e0"/><path d="M47 40 H53 L50 64 Z" fill="#a9e3ff"/>
+      <text x="50" y="74" text-anchor="middle" font-family="'IBM Plex Sans Arabic', sans-serif" font-weight="800" font-size="9" fill="${G}">${n}</text>`,
+    // بطل الأسبوع: تاج ورقم المركز
+    crown: r => `<path d="M34 60 L32 39 L41 47 L50 34 L59 47 L68 39 L66 60 Z" fill="${G}"/><rect x="34" y="60" width="32" height="5" rx="2" fill="#e0ac00"/>
+      ${[[32, 39], [50, 34], [68, 39]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="${W}"/>`).join("")}
+      <text x="50" y="57" text-anchor="middle" font-family="'IBM Plex Sans Arabic', sans-serif" font-weight="800" font-size="11" fill="${N}">${r}</text>`,
     // المواظبة: فانوس رمضاني ورقم الأيام
     lantern: n => `<path d="M50 27 V31" stroke="${G}" stroke-width="2"/><path d="M44 35 Q50 29 56 35 Z" fill="${G}"/>
       <path d="M42 36 H58 L61 45 V58 L57 64 H43 L39 58 V45 Z" fill="${G}"/>

@@ -476,6 +476,32 @@ canvas.r3d { display: block; }
 .bdg .bart { display: block; height: 82px; margin-bottom: 2px; }
 .bdg .bart svg { display: block; overflow: visible; }
 .bdg.ok .bart svg { filter: drop-shadow(0 3px 4px #1d206333); }
+/* يومي: الويدجت والمراجعة والهدايا والترتيب */
+.daywidget { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dw { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #dfe1f0; border-radius: 18px; padding: 10px 12px; font: inherit; color: #17193f; text-align: start; }
+.dw svg { width: 40px; height: 46px; flex: none; }
+.dw span { display: flex; flex-direction: column; min-width: 0; } .dw b { font-size: 1.35rem; line-height: 1.1; color: #1d2063; } .dw small { color: #595c85; font-size: .8rem; line-height: 1.3; }
+.dw.lan .glow { fill: #dfe1f0; } .dw.lan.l1 .glow { fill: #fff2bd; } .dw.lan.l2 .glow { fill: #ffe066; } .dw.lan.l3 .glow { fill: #fff7cf; }
+.dw.lan.l2 svg, .dw.lan.l3 svg { filter: drop-shadow(0 0 6px #ffd23f); } .dw.lan.l3 svg { animation: lanGlow 1.8s ease-in-out infinite alternate; }
+@keyframes lanGlow { from { filter: drop-shadow(0 0 4px #ffd23f); } to { filter: drop-shadow(0 0 14px #ffd23f); } }
+.dw.goal { cursor: pointer; } .dw.goal svg { width: 44px; height: 44px; } .dw .rg { fill: none; stroke: #eef0f9; stroke-width: 6; } .dw .rf { fill: none; stroke: #1b8456; stroke-width: 6; stroke-linecap: round; transition: stroke-dasharray .8s; }
+.reviewcard, .giftcard { display: flex; align-items: center; gap: 12px; width: 100%; border-radius: 18px; padding: 12px 14px; font: inherit; text-align: start; cursor: pointer; }
+.reviewcard { background: #fdecef; border: 1px solid #f6c6cf; color: #17193f; } .reviewcard .rvic { width: 44px; height: 44px; border-radius: 14px; background: #c2213d; color: #fff; display: grid; place-items: center; flex: none; }
+.reviewcard .tx, .giftcard .tx { flex: 1; display: flex; flex-direction: column; } .reviewcard small, .giftcard small { color: #595c85; }
+.giftcard { background: linear-gradient(135deg, #1d2063, #3b3f9a); color: #fff; border: 0; } .giftcard small { color: #d8daf7; } .giftcard .gbox { font-size: 2rem; animation: gWig 1.4s ease-in-out infinite; }
+@keyframes gWig { 0%, 70%, 100% { transform: none; } 78% { transform: rotate(-12deg) scale(1.1); } 86% { transform: rotate(10deg) scale(1.1); } }
+.giftpop { position: fixed; inset: 0; z-index: 9998; background: #12144acc; display: grid; place-items: center; padding: 16px; }
+.giftpop .gp { background: #fff; border-radius: 24px; padding: 22px 18px; text-align: center; max-width: 320px; display: flex; flex-direction: column; gap: 8px; align-items: center; animation: bdgPop .7s cubic-bezier(.3,1.6,.5,1) both; }
+.giftpop .gp b { font-size: 1.3rem; color: #1d2063; } .giftpop .gp small { color: #595c85; line-height: 1.5; }
+.boardcard { background: #fff; border: 1px solid #dfe1f0; border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.boardcard h2 { font-size: 1.05rem; margin: 0; color: #1d2063; } .boardcard ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.boardcard li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; } .boardcard li.me { background: #fff2bd; font-weight: 700; } .boardcard li.gap { justify-content: center; color: #8d90b3; padding: 0; }
+.boardcard .rk { width: 1.8em; text-align: center; } .boardcard .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .boardcard li b { color: #1d2063; font-variant-numeric: tabular-nums; }
+.boardcard .muted, .boardcard .lastw { font-size: .78rem; color: #595c85; } .boardcard .hgoal { display: flex; flex-direction: column; gap: 4px; }
+.boardcard .achbar, .hgoal .achbar { display: block; height: 8px; background: #eef0f9; border-radius: 9px; overflow: hidden; } .hgoal .achbar i { display: block; height: 100%; background: #1b8456; border-radius: 9px; }
+html[data-page="index"] .trail .node.done.gold { background: radial-gradient(circle at 35% 30%, #fff6c8, #ffd23f 60%, #e0ac00); color: #1d2063; box-shadow: 0 5px 0 #b88d00, 0 0 0 4px #fff, 0 0 18px 6px #ffd23f99; }
+@media (prefers-reduced-motion: reduce) { .dw.lan.l3 svg, .giftcard .gbox { animation: none; } }
+
 /* وسام جديد: يظهر بلمعة ونجوم صغيرة */
 .bdg.new { position: relative; overflow: hidden; border-color: var(--hl, #ffd23f) !important; box-shadow: 0 0 0 2px #ffd23f, 0 8px 20px -6px #e0ac0088 !important; }
 .bdg.new .bart { animation: bdgPop .9s cubic-bezier(.3,1.6,.5,1) both; }
@@ -1252,7 +1278,7 @@ function report(activity, score, total, silent, answers) {
     sid: P.id, name: P.name, group: P.group || "", username: P.username || "", lesson: CUR, activity,
     score: score == null ? "" : score, total: total == null ? "" : total,
     position: position(), progress: progressPct(), best: P.l1.best, tries: P.l1.tries,
-    detail: { stages: P.l1.stages, games: P.l1.games, resetSeen: P.l1.resetSeen || 0, passedAt: P.l1.passedAt || 0, lx: P.lx || {} }, ts: new Date().toISOString()
+    detail: { stages: P.l1.stages, games: P.l1.games, resetSeen: P.l1.resetSeen || 0, passedAt: P.l1.passedAt || 0, lx: P.lx || {}, wk: P.wk || null }, ts: new Date().toISOString()
   });
   if (DB.queue.length > 500) DB.queue = DB.queue.slice(-500);
   save(); flush();
@@ -1430,6 +1456,7 @@ function render() {
   ({ login: Login, tlogin: TLogin, cert: Cert, home: Home, lesson: Lesson, stage: Stage, quiz: Quiz, balloons: Balloons, result: Result, achieve: Achieve })[screen.name]();
   drawTrails();
   mount3d();
+  if (screen.name === "home" && !TEACHER) loadBoard();
   if (window.FX) { if (screen.name === "achieve") { $app.querySelectorAll(".achstats b").forEach(FX.ticker); FX.bars($app); } if ($app.querySelector(".res3d")) setTimeout(FX.confetti, 350); }
   maybeIntro();
 }
@@ -1724,6 +1751,105 @@ function travel(tr, from, to, done, sound) {
 let trailResize = 0;
 window.addEventListener("resize", () => { clearTimeout(trailResize); trailResize = setTimeout(drawTrails, 120); });
 
+/* ---------- يومي: سلسلة الأيام، الهدف اليومي، مراجعة الأخطاء، صناديق الهدايا، ترتيب الحلقة الأسبوعي ---------- */
+const dayKey = (d) => (d || new Date()).toISOString().slice(0, 10);
+// الأسبوع يبدأ يوم السبت (بتوقيت الجهاز)
+function weekId(t) {
+  const d = new Date(t || Date.now()); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 1) % 7);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function streakOf() {
+  const s = new Set(P.days || []), d = new Date(); let n = 0;
+  if (!s.has(dayKey(d))) d.setUTCDate(d.getUTCDate() - 1);
+  while (s.has(dayKey(d))) { n++; d.setUTCDate(d.getUTCDate() - 1); }
+  return n;
+}
+const goalOf = () => P.goal || 3;
+const todayN = () => P.today && P.today.d === dayKey() ? P.today.n : 0;
+// نقاط الأسبوع (للترتيب) وعدّاد اليوم (للهدف)
+function addPoints(n) {
+  if (!P || TEACHER) return;
+  const w = weekId();
+  if (!P.wk || P.wk.id !== w) P.wk = { id: w, pts: 0, prevId: P.wk ? P.wk.id : "", prev: P.wk ? P.wk.pts : 0 };
+  P.wk.pts += n;
+  if (!P.today || P.today.d !== dayKey()) P.today = { d: dayKey(), n: 0 };
+  const before = P.today.n; P.today.n++;
+  if (before < goalOf() && P.today.n >= goalOf()) setTimeout(() => { window.FX && FX.confetti(); toast("🎯 أتممت هدفك اليوم! بارك الله فيك"); }, 1900);
+}
+// الحروف التي أخطأ فيها الطالب تعود في «راجع حروفك»
+const LETTER_OF = (c) => LETTERS.find(l => l.c === c);
+function noteMiss(Q, ok, cfg, first) {
+  if (!P || TEACHER || !["listen", "same"].includes(Q.hint) || !LETTER_OF(Q.ans)) return;
+  P.miss = P.miss || {};
+  if (!ok) P.miss[Q.ans] = Math.min(3, (P.miss[Q.ans] || 0) + 1);
+  else if (cfg.mode === "review" && first && P.miss[Q.ans]) { if (--P.miss[Q.ans] <= 0) delete P.miss[Q.ans]; }
+}
+function startReview() {
+  const miss = Object.keys(P.miss || {}).map(LETTER_OF).filter(Boolean);
+  if (!miss.length) return toast("لا حروف للمراجعة الآن، أحسنت!");
+  const qs = shuffle(miss.concat(miss)).slice(0, Math.min(8, Math.max(4, miss.length * 2)))
+    .map(t => qListen(t, shuffle([t, ...pick(LETTERS.slice(0, 28).filter(l => l !== t), 3)])));
+  startQuiz({ mode: "review", title: "راجع حروفك", back: "home", questions: qs, lesson: CUR });
+}
+// صندوق هدية لكل مستوى يُختم
+const giftsWaiting = () => TEACHER ? [] : levelsDone().filter(V => !(P.gifts || []).includes(V.n));
+function openGift(n) {
+  P.gifts = (P.gifts || []).concat(n); save();
+  sfx("badge"); window.FX && FX.confetti();
+  const box = document.createElement("div"); box.className = "giftpop"; box.setAttribute("role", "dialog");
+  box.innerHTML = `<div class="gp"><div class="gpart">${Badges.svg({ art: "gem", arg: n, tier: "royal", size: 150 })}</div>
+    <b>جوهرة المستوى ${ORDINALS[n - 1]}</b><small>وسام نادر لا يناله إلا من ختم المستوى كاملاً. تجده في «إنجازاتي».</small>
+    <button class="go gold" id="gpok">رائع!</button></div>`;
+  document.body.appendChild(box);
+  box.querySelector("#gpok").onclick = () => { box.remove(); render(); };
+}
+// شكل الويدجت: فانوس السلسلة + دائرة الهدف + المراجعة + الهدايا + الترتيب
+function dayWidget() {
+  const s = streakOf(), g = goalOf(), n = Math.min(todayN(), g), lvl = s >= 7 ? 3 : s >= 3 ? 2 : s >= 1 ? 1 : 0, C = 2 * Math.PI * 18;
+  const miss = Object.keys(P.miss || {}).length;
+  let h = `<div class="daywidget">
+    <div class="dw lan l${lvl}"><svg viewBox="0 0 40 52" aria-hidden="true"><path d="M20 2v5" stroke="#b88d00" stroke-width="2"/><path d="M13 11q7-7 14 0z" fill="#e0ac00"/>
+      <path d="M10 12h20l3 9v14l-4 7H11l-4-7V21z" fill="#e0ac00"/><path class="glow" d="M13 21q7-7 14 0v13H13z"/><path d="M14 42h12l-3 6h-6z" fill="#e0ac00"/></svg>
+      <span><b>${s}</b><small>${s === 0 ? "ابدأ سلسلتك اليوم" : s === 1 ? "يوم في سلسلتك" : s === 2 ? "يومان متتاليان" : "أيام متتالية"}</small></span></div>
+    <button class="dw goal" id="goalbtn" aria-label="هدفك اليوم ${n} من ${g}، اضغط لتغييره"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" class="rg"/>
+      <circle cx="22" cy="22" r="18" class="rf" stroke-dasharray="${(C * n / g).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 22 22)"/></svg>
+      <span><b>${n} / ${g}</b><small>${n >= g ? "أتممت هدفك ✓" : "هدفك اليوم"}</small></span></button></div>`;
+  if (miss) h += `<button class="reviewcard" id="reviewbtn"><span class="rvic">${ic("listen")}</span><span class="tx"><b>راجع حروفك</b><small>${miss} ${miss === 1 ? "حرف" : miss === 2 ? "حرفان" : "حروف"} أخطأت فيها، تمرين قصير</small></span><span class="goarrow">ابدأ ⬅</span></button>`;
+  giftsWaiting().forEach(V => { h += `<button class="giftcard" data-gift="${V.n}"><span class="gbox">🎁</span><span class="tx"><b>صندوق هدية!</b><small>ختمت المستوى ${ORDINALS[V.n - 1]}. اضغط لتفتحه</small></span></button>`; });
+  return h + boardHTML();
+}
+function boardHTML() {
+  if (!P.group || !CFG.backendUrl) return "";
+  const b = (DB.board || {})[P.id];
+  let h = `<div class="boardcard" id="boardcard"><h2>🏆 ترتيب ${esc(P.group)} هذا الأسبوع</h2>`;
+  if (!b || !b.rows) return h + `<p class="muted">جارٍ التحميل…</p></div>`;
+  const mine = P.wk && P.wk.id === b.week ? P.wk.pts : 0;
+  const rows = b.rows.map(r => r.me ? Object.assign({}, r, { p: Math.max(r.p, mine) }) : r).sort((x, y) => y.p - x.p);
+  const meI = rows.findIndex(r => r.me), M = ["🥇", "🥈", "🥉"];
+  const line = (r, i) => `<li class="${r.me ? "me" : ""}"><span class="rk">${r.p ? M[i] || i + 1 : "·"}</span><span class="nm">${esc(r.n)}${r.me ? " (أنت)" : ""}</span><b>${r.p}</b></li>`;
+  h += `<ol>${rows.slice(0, 5).map(line).join("")}${meI > 4 ? `<li class="gap">…</li>` + line(rows[meI], meI) : ""}</ol>`;
+  const total = rows.reduce((s, r) => s + r.p, 0), target = b.target || 1;
+  h += `<div class="hgoal"><small>🤝 هدف الحلقة معاً: ${total} من ${target} نقطة</small><span class="achbar"><i style="width:${Math.min(100, Math.round(total / target * 100))}%"></i></span></div>`;
+  if (b.last && b.last.length) h += `<small class="lastw">أبطال الأسبوع الماضي: ${b.last.map((r, i) => M[i] + " " + esc(r.n)).join(" · ")}</small>`;
+  return h + `<small class="muted">النقاط: المرحلة 2، اللعبة 3، الاختبار 5 + نجومه، المراجعة 2. يبدأ الترتيب من جديد كل سبت.</small></div>`;
+}
+let boardAt = 0;
+async function loadBoard() {
+  if (!CFG.backendUrl || TEACHER || !P || !P.group || Date.now() - boardAt < 120000) return;
+  boardAt = Date.now();
+  try {
+    const r = await fetch(CFG.backendUrl + "?action=board&sid=" + encodeURIComponent(P.id)), j = await r.json();
+    if (!j || !j.rows) return;
+    DB.board = DB.board || {}; DB.board[P.id] = j;
+    if (j.lastRank >= 1 && j.lastRank <= 3 && j.lastWeek) {
+      P.champ = P.champ || [];
+      if (!P.champ.some(c => c.wk === j.lastWeek)) { P.champ.push({ wk: j.lastWeek, r: j.lastRank }); setTimeout(() => { window.FX && FX.confetti(); sfx("badge"); toast(["🥇", "🥈", "🥉"][j.lastRank - 1] + " أنت من أبطال الأسبوع الماضي! تجد وسامك في «إنجازاتي»"); }, 700); }
+    }
+    save();
+    const el = document.getElementById("boardcard"); if (el && screen.name === "home") el.outerHTML = boardHTML();
+  } catch (e) {}
+}
+
 function Home() {
   let total = 0;
   for (let n = 1; n <= AVAILABLE; n++) total += starsFor(LP(n).best);
@@ -1749,6 +1875,7 @@ function Home() {
         ${ready ? `<button class="go gold tgo" data-lesson="${curL}">هيا نتمرّن</button>` : ""}</div>`;
     } else html += `<div class="today"><div class="trow"><span class="tglyph">✓</span><span class="ttx"><b>أنهيت كل الدروس المتاحة!</b><small>أحسنت، انتظر الدرس القادم.</small></span></div></div>`;
   }
+  if (!TEACHER) html += dayWidget();
   if (!TEACHER) html += `<div class="codecard ${screen.fresh ? "fresh" : ""}"><span>👤 اسم المستخدم</span><b>${esc(P.username)}</b>
     <small>${P.pending && CFG.backendUrl ? "⏳ سيُثبَّت عند الاتصال بالإنترنت، وقد يُضاف إليه رقم إن كان مستعملاً." :
       screen.renamed ? `«${esc(screen.renamed)}» مستعمل من طالب آخر، فصار اسم المستخدم «${esc(P.username)}». اكتبه واحفظه.` :
@@ -1767,7 +1894,7 @@ function Home() {
   html += trailHTML(LESSONS.map((name, i) => {
     const n = i + 1, open = lessonOpen(n), done = lessonPassed(n);
     const st = n <= AVAILABLE ? starsFor(LP(n).best) : 0;
-    const cls = done ? "done" : open ? "open" : "";
+    const cls = done ? "done" + (n <= AVAILABLE && LP(n).best >= 10 ? " gold" : "") : open ? "open" : "";
     return { state: done ? "done" : open ? "cur" : "locked", zone: i < 3 ? 0 : i < 6 ? 1 : i < 10 ? 2 : i < 12 ? 3 : 4,
       node: `<button class="node ${cls}" data-lesson="${i}" aria-label="الدرس ${ORDINALS[i]}: ${name}">${open || done ? i + 1 : `<span class="lock">${ic("lock")}</span>`}</button>`,
       label: `<button class="tlabel" data-lesson="${i}" tabindex="-1"><small>الدرس ${ORDINALS[i]}</small><b>${name}</b>
@@ -2126,6 +2253,7 @@ function Quiz() {
   optsEl.querySelectorAll(".opt").forEach(b => b.onclick = () => {
     const ok = Q.opts[+b.dataset.i].k === Q.ans;
     if (!screen.answered) { screen.answered = true; (screen.answers = screen.answers || []).push([qKey(Q), ok ? 1 : 0]); }
+    noteMiss(Q, ok, cfg, screen.firstTry);
     if (ok) {
       if (screen.firstTry) screen.score++;
       b.classList.add("right"); optsEl.classList.add("lock"); sfx("ok");
@@ -2153,6 +2281,8 @@ function Quiz() {
 
 function finish(cfg, score, total, answers) {
   const n = cfg.lesson || CUR, L = LP(n);
+  if (cfg.mode === "review") { addPoints(2); save(); report("مراجعة الحروف", score, total, false, answers); return go("result", { cfg, score, total }); }
+  addPoints(cfg.mode === "test" ? 5 + starsFor(score) : cfg.mode === "game" ? 3 : 2);
   if (cfg.mode === "practice") { L.stages[cfg.stage] = true; }
   if (cfg.mode === "game") { L.games[cfg.game] = true; }
   if (cfg.mode === "test") {
@@ -2235,6 +2365,8 @@ function achieveStats() {
     ...[1, 3, 5, 10].map(n => B("العلامة الكاملة", "perfect", n, n === 1 ? "العلامة الكاملة" : "كامل × " + n, n === 1 ? "10 من 10 في اختبار" : "10 من 10 في " + n + " اختبارات", perfects >= n, perfects, n)),
     ...[1, 5, 10, 20].map((n, i) => B("الألعاب", "puzzle", i + 1, n === 1 ? "اللاعب الصغير" : "فزت في " + n + " ألعاب", n === 1 ? "فزت في أول لعبة" : "أنهِ " + n + " ألعاب", games >= n, games, n)),
     ...[1, 3, 5].map(n => B("الواجبات", "task", n, n === 1 ? "التلميذ المجتهد" : n + " واجبات", n === 1 ? "أنجزت واجباً من معلمك" : "أنجزت " + n + " واجبات", hwOk >= n, hwOk, n)),
+    ...Certificate.LEVELS.map(V => B("الهدايا", "gem", V.n, "جوهرة المستوى " + ORDINALS[V.n - 1], "افتح صندوق هدية المستوى", (P.gifts || []).includes(V.n))),
+    ...[[1, "الذهبي"], [2, "الفضي"], [3, "البرونزي"]].map(([r, nm]) => B("أبطال الأسبوع", "crown", r, "بطل الأسبوع " + nm, "المركز " + ["الأول", "الثاني", "الثالث"][r - 1] + " في حلقتك", (P.champ || []).some(c => c.r === r))),
     ...[3, 7, 15, 30].map(n => B("المواظبة", "lantern", n, n + " أيام", "تدرّبت في " + n + " أيام مختلفة", days >= n, days, n))
   ];
   if (TEACHER) badges.forEach(b => b.ok = true);
@@ -2258,7 +2390,7 @@ function Achieve() {
   [...new Set(A.badges.map(b => b.g))].forEach(g => {
     const bs = A.badges.filter(b => b.g === g);
     html += `<h3 class="bgrp">${g} <small>${bs.filter(b => b.ok).length}/${bs.length}</small>${bs.length > 3 ? `<span class="swipe">اسحب ←</span>` : ""}</h3><div class="badges">${bs.map((b, i) => `<div class="bdg ${b.ok ? "ok" : ""}${b.ok && !TEACHER && !firstLook && !looked.has(b.t) ? " new" : ""}" title="${b.d}">
-      <span class="bart">${Badges.svg({ art: b.art, arg: b.arg, tier: g === "البداية" || g === "الدروس" ? "gold" : Badges.tierOf(i, bs.length), locked: !b.ok, size: 76 })}</span><b>${b.t}</b><small>${b.d}</small>
+      <span class="bart">${Badges.svg({ art: b.art, arg: b.arg, tier: g === "البداية" || g === "الدروس" ? "gold" : g === "الهدايا" ? "royal" : g === "أبطال الأسبوع" ? ["gold", "silver", "bronze"][i] : Badges.tierOf(i, bs.length), locked: !b.ok, size: 76 })}</span><b>${b.t}</b><small>${b.d}</small>
       ${!b.ok && b.need > 1 && b.have ? `<span class="achbar mini"><i style="width:${Math.min(100, Math.round(b.have / b.need * 100))}%"></i></span>` : ""}</div>`).join("")}</div>`;
   });
   html += `<h2 class="achh">الشهادات</h2>`;
@@ -2338,6 +2470,7 @@ function Result() {
     <p>${msg}</p>
     <button class="go" data-go="lesson">متابعة ⬅</button>
     ${cfg.mode === "test" && !pass ? `<button class="go gold" id="retry">🔁 أعد الاختبار</button>` : ""}
+    ${cfg.mode === "test" && pass && score < 10 && !TEACHER ? `<button class="go" id="retry">🥇 أعده لتنال العلامة الكاملة والمحطة الذهبية</button>` : ""}
     ${cfg.mode === "test" && pass ? `<button class="go gold" data-cert="${(cfg.lesson || CUR) - 1}">${ic("medal")} استلم شهادتك</button>` : ""}
   </div>`;
   $app.innerHTML = html;
@@ -2436,6 +2569,9 @@ $app.addEventListener("click", (e) => {
   }
   if (e.target.closest("#signout")) return signOut();
   if (e.target.closest("#story")) return showIntro();
+  if (e.target.closest("#goalbtn")) { const G = [2, 3, 5]; P.goal = G[(G.indexOf(goalOf()) + 1) % G.length]; save(); toast("🎯 هدفك اليومي: " + P.goal + " تمارين"); return render(); }
+  if (e.target.closest("#reviewbtn")) return startReview();
+  const gf = e.target.closest("[data-gift]"); if (gf) return openGift(+gf.dataset.gift);
   const sc = e.target.closest("[data-scroll]");
   if (sc) { const t = document.getElementById(sc.dataset.scroll) || $app.querySelector("." + sc.dataset.scroll); if (t) t.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); return; }
   if (e.target.closest("#birds")) { DB.birds = !birdsOn(); save(); if (DB.birds) { ac(); chirp(actx.currentTime + .05, 2800, 3, .05); } toast(DB.birds ? "🐦 أصوات الطيور تعمل" : "🔇 أُوقفت أصوات الطيور"); return render(); }
