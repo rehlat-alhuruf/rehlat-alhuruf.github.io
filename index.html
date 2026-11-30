@@ -442,7 +442,7 @@ body.scene .result { background: #ffffffd9; border-radius: 28px; padding: 26px 1
 .trophy3d { width: 92px; height: 92px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #23266b;
   background: radial-gradient(circle at 35% 30%, #fff6c8, #ffd23f 55%, #d9a800); box-shadow: 0 8px 0 #a77f00, 0 14px 24px #0005, inset 0 -6px 10px #0002; animation: bob 2.6s ease-in-out infinite; }
 .trophy3d .ic { width: 58px; height: 58px; }
-.trophy3d.has3d { background: none; box-shadow: none; animation: none; width: 120px; height: 120px; }
+.trophy3d.has3d { background: none; box-shadow: none; animation: none; width: 130px; height: 130px; }
 .res3d { display: flex; justify-content: center; align-items: flex-end; gap: 0; margin-bottom: -10px; }
 .res3d .r3 { width: 140px; height: 140px; }
 canvas.r3d { display: block; }
@@ -1400,7 +1400,7 @@ function mount3d() {
   if (!window.Rehla3D) return;
   $app.querySelectorAll("[data-3d]").forEach(el => {
     const size = +el.dataset.size || 110, kind = el.dataset["3d"];
-    const p = Rehla3D.medal(el, { size, label: el.dataset.label });
+    const p = Rehla3D.medal(el, { size, label: el.dataset.label, sub: el.dataset.sub });
     p && p.then && p.then(() => { if (el.querySelector("canvas")) el.classList.add("has3d"); });
   });
 }
@@ -2222,7 +2222,7 @@ function Achieve() {
   const A = achieveStats();
   let html = bar("إنجازاتي", "home") + teacherBanner();
   const pct = A.stepsAll ? Math.round(A.steps / A.stepsAll * 100) : 0;
-  html += `<div class="achhero"><div class="trophy3d" aria-hidden="true" data-3d="medal" data-size="120" data-label="${(A.passed || 0).toLocaleString("ar-EG")}">${ic("trophy")}</div>
+  html += `<div class="achhero"><div class="trophy3d" aria-hidden="true" data-3d="medal" data-size="130" data-label="${(A.passed || 0).toLocaleString("ar-EG")}" data-sub="${A.passed === 1 ? "درس" : A.passed === 2 ? "درسان" : A.passed < 11 ? "دروس" : "درساً"}">${ic("trophy")}</div>
     <div><small>إنجازات</small><b>${esc(P.name)}</b><span class="achbar"><i style="width:${pct}%"></i></span><small>أتممتَ ${A.steps} من ${A.stepsAll} خطوة (${pct}%)</small></div></div>`;
   html += `<div class="achstats">
     <div><b>${A.stars}</b><span>${ic("star")} نجمة</span></div>
@@ -2306,7 +2306,7 @@ function Result() {
     title = "أحسنت!"; msg = cfg.mode === "practice" ? "أنهيت هذه المرحلة." : "أنهيت اللعبة.";
   }
   let html = `<div class="result">
-    ${cfg.mode === "test" && pass ? `<div class="res3d"><div class="r3" data-3d="medal" data-size="140" data-label="${(cfg.lesson || CUR).toLocaleString("ar-EG")}"></div></div>` : ""}
+    ${cfg.mode === "test" && pass ? `<div class="res3d"><div class="r3" data-3d="medal" data-size="150" data-label="${(cfg.lesson || CUR).toLocaleString("ar-EG")}" data-sub="الدرس"></div></div>` : ""}
     <div class="stars">${[0,1,2].map(k => `<span class="${k < stars ? "" : "off"}" style="--d:${.25 + k * .35}s">${ic("star")}</span>`).join("")}</div>
     <h2>${title}</h2>
     ${cfg.mode !== "game" || cfg.game === 0 ? `<div class="score">${score} من ${total}</div>` : ""}
