@@ -484,6 +484,15 @@ canvas.r3d { display: block; }
 .dw.lan .glow { fill: #dfe1f0; } .dw.lan.l1 .glow { fill: #fff2bd; } .dw.lan.l2 .glow { fill: #ffe066; } .dw.lan.l3 .glow { fill: #fff7cf; }
 .dw.lan.l2 svg, .dw.lan.l3 svg { filter: drop-shadow(0 0 6px #ffd23f); } .dw.lan.l3 svg { animation: lanGlow 1.8s ease-in-out infinite alternate; }
 @keyframes lanGlow { from { filter: drop-shadow(0 0 4px #ffd23f); } to { filter: drop-shadow(0 0 14px #ffd23f); } }
+/* الشريط العلوي ثابت عند التمرير، وقائمة «المزيد» */
+html[data-page="index"] .bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 60; }
+html[data-page="index"] body.scene .bar { position: relative; }
+.moremenu { position: relative; display: inline-flex; }
+.moremenu .menu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; min-width: 200px; background: #fff; border: 1px solid #dfe1f0; border-radius: 14px; box-shadow: 0 12px 30px -10px #1d206355; padding: 6px; display: flex; flex-direction: column; z-index: 80; }
+.moremenu .menu[hidden] { display: none; }
+.moremenu .menu > * { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: none; border: 0; font: inherit; color: #17193f; text-decoration: none; text-align: start; cursor: pointer; }
+.moremenu .menu > *:hover, .moremenu .menu > *:focus-visible { background: #f3f4fb; }
+.credit .flinks { font-weight: 700; } .credit .flinks a { color: inherit; }
 .remindrow { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; font-size: .9rem; margin-top: -2px; }
 .dw.goal { cursor: pointer; } .dw.goal svg { width: 44px; height: 44px; } .dw .rg { fill: none; stroke: #eef0f9; stroke-width: 6; } .dw .rf { fill: none; stroke: #1b8456; stroke-width: 6; stroke-linecap: round; transition: stroke-dasharray .8s; }
 .reviewcard, .giftcard { display: flex; align-items: center; gap: 12px; width: 100%; border-radius: 18px; padding: 12px 14px; font: inherit; text-align: start; cursor: pointer; }
@@ -695,7 +704,7 @@ body.scene .card-letter { background: #fff;
 }
 @media (prefers-reduced-motion: reduce) { .trail .node.open, .trail .tnode.open, .opt.right { animation: none !important; } }
 </style>
-<link rel="stylesheet" href="theme.css?v=49">
+<link rel="stylesheet" href="theme.css?v=60">
 </head>
 <body>
 <div id="app" aria-live="polite"></div>
@@ -1519,7 +1528,7 @@ function Login() {
   html += `<p class="note">ليس عندك اسم مستخدم؟ يسجّلك معلم الحلقة أو المدير، ثم يعطيك بطاقة الدخول.</p>
     ${teacherSession() ? `<a class="go small ghost backbtn" href="teacher.html">↩ العودة إلى سجل المعلم</a>` : `<button class="linkbtn" id="tlogin">👩‍🏫 دخول المعلم</button>`}
     <a class="linkbtn" href="parent.html">👨‍👩‍👧 صفحة أولياء الأمور</a>
-    <a class="linkbtn" href="about.html">${ic("info")} تعرّف على رحلة الحروف</a></div></div>` + credit();
+    </div></div>` + credit(true);
   $app.innerHTML = html;
   const tl = document.getElementById("tlogin"); if (tl) tl.onclick = () => go("tlogin");
   $app.querySelectorAll("[data-remove]").forEach(b => b.onclick = () => { screen.remove = b.dataset.remove; render(); flush().then(() => { if (screen.name === "login" && screen.remove) render(); }); });
@@ -1662,8 +1671,7 @@ async function autoTeacher() {
 const teacherBanner = () => TEACHER ? `<div class="tbanner"><span>👩‍🏫 وضع المعلم: ${esc(TEACHER.name)} · كل الخطوات مفتوحة ولا يُسجَّل شيء</span>
   <span class="tb-actions">${CFG.backendUrl ? `<a href="teacher.html">📋 سجل الطلاب</a>` : ""}<button id="texit">خروج</button></span></div>` : "";
 
-const credit = () => `<footer class="credit"><span>من إنشاء م. كريم عادل اللوح</span><span dir="ltr">Created by Eng. Kareem Adel Allouh</span>
-  <a href="about.html">${ic("info")} عن الموقع · About</a> <a href="privacy.html">سياسة الخصوصية · Privacy</a></footer>`;
+const credit = (links) => `<footer class="credit">${links ? `<span class="flinks"><a href="about.html">عن الموقع</a> · <a href="privacy.html">الخصوصية</a></span>` : ""}<span>من إنشاء م. كريم عادل اللوح</span><span dir="ltr">Created by Eng. Kareem Adel Allouh</span></footer>`;
 const offlineNote = () => navigator.onLine ? "" : `<div class="offline">📴 أنت غير متصل بالإنترنت. الدروس تعمل كالمعتاد، ويُرسل التقدّم إلى المعلم عند عودة الاتصال.</div>`;
 window.addEventListener("offline", () => { if (["home", "login"].includes(screen.name)) render(); });
 window.addEventListener("online", () => { if (["home", "login"].includes(screen.name)) render(); });
@@ -1911,8 +1919,13 @@ function Home() {
   let html = bar(`<img class="wordmark" src="icons/wordmark-light.svg" alt="رحلة الحروف">`, null,
     `<span class="pill" aria-label="النجوم">${ic("star")} ${total}</span>
      <button class="icon-btn" id="birds" aria-label="${birdsOn() ? "إيقاف أصوات الطيور" : "تشغيل أصوات الطيور"}" title="أصوات الطيور">${birdsOn() ? ic("bird") : ic("mute")}</button>
-     <button class="icon-btn" id="lang" aria-label="لغة الإرشاد">${ic("globe")}</button>
-     <button class="icon-btn" id="signout" aria-label="${P.temp ? "خروج" : "تغيير الطالب"}" title="${P.temp ? "خروج" : "تغيير الطالب"}">${P.temp ? ic("exit") : ic("user")}</button>`);
+     <span class="moremenu"><button class="icon-btn" id="morebtn" aria-label="المزيد" aria-expanded="false" aria-haspopup="menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg></button>
+       <span class="menu" id="moremenu" role="menu" hidden>
+         <button role="menuitem" id="lang">${ic("globe")} لغة الإرشاد</button>
+         <a role="menuitem" href="about.html">${ic("info")} عن الموقع</a>
+         <a role="menuitem" href="privacy.html">${ic("lock")} سياسة الخصوصية</a>
+         <button role="menuitem" id="signout">${P.temp ? ic("exit") + " خروج" : ic("user") + " تغيير الطالب"}</button>
+       </span></span>`);
   html += teacherBanner() + offlineNote() + hint("home");
   html += `<div class="homegrid"><aside class="side">`;
   // الكرّاسة: تحية بقلم التظليل، ثم بطاقة «تكمل اليوم» بالدرس الحالي
@@ -2623,6 +2636,9 @@ $app.addEventListener("click", (e) => {
     else startLessonTest(CUR);
   }
   if (e.target.closest("#signout")) return signOut();
+  const mb = e.target.closest("#morebtn"), mm = document.getElementById("moremenu");
+  if (mm && !mb && !e.target.closest("#moremenu")) { mm.hidden = true; }
+  if (mb && mm) { mm.hidden = !mm.hidden; mb.setAttribute("aria-expanded", String(!mm.hidden)); return; }
   if (e.target.closest("#story")) return showIntro();
   if (e.target.closest("#goalbtn")) { const G = [2, 3, 5]; P.goal = G[(G.indexOf(goalOf()) + 1) % G.length]; P.goalAt = Date.now(); save(); syncUp(); toast("🎯 هدفك اليومي: " + P.goal + " تمارين"); return render(); }
   if (e.target.closest("#reviewbtn")) return startReview();

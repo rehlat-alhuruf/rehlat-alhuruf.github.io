@@ -528,3 +528,7 @@ html[data-page="teacher"] table.students td.num:nth-child(15)::before { content:
 html[data-page="teacher"] table.students td.num:nth-child(16)::before { content: "د١٣"; }
 html[data-page="teacher"] table.students td.num:nth-child(17)::before { content: "د١٤"; }
 html[data-page="teacher"] table.students td.num:nth-child(18)::before { content: "د١٥"; }
+
+/* رؤوس الصفحات ثابتة عند التمرير (زر الرجوع والعنوان دائماً في متناول اليد) */
+html[data-page="teacher"] header { position: sticky; top: 0; z-index: 60; }
+html[data-page="parent"] .top, html[data-page="report"] .top, html[data-page="privacy"] .top, html[data-page="about"] .top { position: sticky; top: 0; z-index: 60; background: rgba(243, 244, 251, .92); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
