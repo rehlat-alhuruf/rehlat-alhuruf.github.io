@@ -1889,7 +1889,7 @@ async function testNotif() {
   if ((await Notification.requestPermission()) !== "granted") return toast("لم يُسمح بالإشعارات. فعّلها من إعدادات المتصفح للموقع");
   toast("🧪 سيصلك إشعار تجريبي بعد 5 ثوانٍ. يمكنك إغلاق الموقع الآن");
   setTimeout(async () => {
-    const s = streakOf(), body = `يا ${firstWord(P.name) || "بطل"}، هذا إشعار تجريبي. سلسلتك: ${s} ${s === 1 ? "يوم" : s === 2 ? "يومان" : "أيام"} 🏮`;
+    const s = streakOf(), body = `يا ${firstWord(P.name) || "بطل"}، هذا إشعار تجريبي. سلسلتك: ${s} ${s === 1 ? "يوم" : s === 2 ? "يومان" : "أيام"}`;
     try { const reg = await navigator.serviceWorker.ready; await reg.showNotification("رحلة الحروف", { body, icon: "icons/rehla-192.png", badge: "icons/rehla-192.png", tag: "test", lang: "ar", dir: "rtl" }); }
     catch (e) { try { new Notification("رحلة الحروف", { body, icon: "icons/rehla-192.png" }); } catch (x) { toast("تعذّر إظهار الإشعار على هذا الجهاز"); } }
   }, 5000);
