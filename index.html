@@ -514,6 +514,9 @@ html[data-page="index"] body.scene .bar { position: relative; }
 @keyframes gWig { 0%, 70%, 100% { transform: none; } 78% { transform: rotate(-12deg) scale(1.1); } 86% { transform: rotate(10deg) scale(1.1); } }
 .giftpop { position: fixed; inset: 0; z-index: 9998; background: #12144acc; display: grid; place-items: center; padding: 16px; }
 .giftpop .gp { background: #fff; border-radius: 24px; padding: 22px 18px; text-align: center; max-width: 320px; display: flex; flex-direction: column; gap: 8px; align-items: center; animation: bdgPop .7s cubic-bezier(.3,1.6,.5,1) both; }
+.badgepop .gpart { animation: bzGrow .7s cubic-bezier(.3,1.6,.5,1) both; } .badgepop .gpart svg { filter: drop-shadow(0 10px 18px #1d206355); }
+@keyframes bzGrow { from { transform: scale(.35) rotate(-20deg); } 60% { transform: scale(1.08) rotate(4deg); } to { transform: none; } }
+.bdg.ok[role="button"] { cursor: pointer; } .bdg.ok[role="button"]:active { transform: scale(.96); }
 .giftpop .gp b { font-size: 1.3rem; color: #1d2063; } .giftpop .gp small { color: #595c85; line-height: 1.5; }
 .boardcard { background: #fff; border: 1px solid #dfe1f0; border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .boardcard h2 { font-size: 1.05rem; margin: 0; color: #1d2063; } .boardcard ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -2528,6 +2531,15 @@ function achieveStats() {
   if (TEACHER) badges.forEach(b => b.ok = true);
   return { stars, steps, stepsAll, passed, lessons, lv, badges, certs: (TEACHER ? AVAILABLE : passed) + lv.length };
 }
+// الضغط على وسام: يكبر في نافذة ويُسمع «بارك الله فيك»
+function showBadge(o) {
+  const box = document.createElement("div"); box.className = "giftpop badgepop"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", o.t);
+  box.innerHTML = `<div class="gp"><div class="gpart">${Badges.svg({ art: o.art, arg: o.arg, tier: o.tier, size: 190 })}</div><b>${esc(o.t)}</b><small>${esc(o.d)}</small><button class="go gold" id="gpok">بارك الله فيك</button></div>`;
+  document.body.appendChild(box);
+  const close = () => box.remove();
+  box.onclick = (e) => { if (e.target === box || e.target.closest("#gpok")) close(); };
+  sfx("badge"); setTimeout(() => cheer("badge"), 350);
+}
 function Achieve() {
   const A = achieveStats();
   let html = bar("إنجازاتي", "home") + teacherBanner();
@@ -2545,7 +2557,7 @@ function Achieve() {
   html += `<h2 class="achh">الأوسمة <span class="cnt">${got} من ${A.badges.length}</span></h2>`;
   [...new Set(A.badges.map(b => b.g))].forEach(g => {
     const bs = A.badges.filter(b => b.g === g);
-    html += `<h3 class="bgrp">${g} <small>${bs.filter(b => b.ok).length}/${bs.length}</small>${bs.length > 3 ? `<span class="swipe">اسحب ←</span>` : ""}</h3><div class="badges">${bs.map((b, i) => `<div class="bdg ${b.ok ? "ok" : ""}${b.ok && !TEACHER && !firstLook && !looked.has(b.t) ? " new" : ""}" title="${b.d}">
+    html += `<h3 class="bgrp">${g} <small>${bs.filter(b => b.ok).length}/${bs.length}</small>${bs.length > 3 ? `<span class="swipe">اسحب ←</span>` : ""}</h3><div class="badges">${bs.map((b, i) => `<div class="bdg ${b.ok ? "ok" : ""}${b.ok && !TEACHER && !firstLook && !looked.has(b.t) ? " new" : ""}" title="${b.d}"${b.ok ? ` role="button" tabindex="0" data-bz="${esc(JSON.stringify({ art: b.art, arg: b.arg, tier: g === "البداية" || g === "الدروس" ? "gold" : g === "الهدايا" ? "royal" : g === "أبطال الأسبوع" ? ["gold", "silver", "bronze"][i] : Badges.tierOf(i, bs.length), t: b.t, d: b.d }))}"` : ""}>
       <span class="bart">${Badges.svg({ art: b.art, arg: b.arg, tier: g === "البداية" || g === "الدروس" ? "gold" : g === "الهدايا" ? "royal" : g === "أبطال الأسبوع" ? ["gold", "silver", "bronze"][i] : Badges.tierOf(i, bs.length), locked: !b.ok, size: 76 })}</span><b>${b.t}</b><small>${b.d}</small>
       ${!b.ok && b.need > 1 && b.have ? `<span class="achbar mini"><i style="width:${Math.min(100, Math.round(b.have / b.need * 100))}%"></i></span>` : ""}</div>`).join("")}</div>`;
   });
@@ -2728,6 +2740,7 @@ $app.addEventListener("click", (e) => {
   if (mm && !mb && !e.target.closest("#moremenu")) { mm.hidden = true; }
   if (mb && mm) { mm.hidden = !mm.hidden; mb.setAttribute("aria-expanded", String(!mm.hidden)); return; }
   if (e.target.closest("#story")) return showIntro();
+  const bz = e.target.closest("[data-bz]"); if (bz) return showBadge(JSON.parse(bz.dataset.bz));
   const rt = e.target.closest("[data-role]"); if (rt && screen.name === "login") { DB.loginRole = rt.dataset.role; save(); return render(); }
   if (e.target.closest("#goalbtn")) { const G = [2, 3, 5]; P.goal = G[(G.indexOf(goalOf()) + 1) % G.length]; P.goalAt = Date.now(); save(); syncUp(); toast("🎯 هدفك اليومي: " + P.goal + " تمارين"); return render(); }
   if (e.target.closest("#reviewbtn")) return startReview();
