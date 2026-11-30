@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>أولياء الأمور · رحلة الحروف</title>
+<meta name="description" content="صفحة أولياء الأمور في رحلة الحروف: تابع تقدّم أبنائك في تعلّم قراءة القرآن، وتصلك الإشعارات والتقرير الأسبوعي.">
+<meta name="theme-color" content="#23266b">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="icons/rehla.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/rehla-touch.png">
+<script src="config.js"></script>
+<script src="lessons-meta.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Lalezar&display=swap">
+<style>
+/* صفحة وليّ الأمر — عمود واحد للجوال: الترحيب ← الإشعارات ← بطاقة لكل ابن ← إضافة ابن ← الإعدادات */
+:root {
+  --bg: #f7f7fc; --card: #ffffff; --ink: #1b1d45; --soft: #565a86; --line: #dcddf0;
+  --navy: #23266b; --hi: #ffd23f; --hi-soft: #fff6d1; --ok: #17804f; --ok-soft: #e4f3ec; --red: #c8233a; --red-soft: #fff1f2; --blue: #2a5fd0;
+  --f-ui: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+  --f-title: "Lalezar", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-ui); font-size: 16px; line-height: 1.6; }
+.wrap { max-width: 620px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 14px 40px; display: flex; flex-direction: column; gap: 14px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.top img { height: 34px; width: auto; }
+.top span { color: var(--soft); font-weight: 700; font-size: .9rem; }
+.hero { background: var(--navy); color: #f7f7fc; border-radius: 22px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
+.hero h1 { margin: 0; font-family: var(--f-title); font-weight: 400; font-size: 2rem; line-height: 1.2; text-wrap: balance; }
+.hero h1 mark { background: linear-gradient(transparent 58%, var(--hi) 58%); color: inherit; padding: 0 3px; }
+.hero p { margin: 0; color: #c9cbef; }
+.card { background: var(--card); border-radius: 18px; padding: 16px; box-shadow: 0 3px 0 #d5d7ee; display: flex; flex-direction: column; gap: 10px; }
+.card h2 { margin: 0; font-size: 1.15rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+form.card label { font-weight: 700; font-size: .95rem; }
+input, select { font: inherit; color: var(--ink); background: #fbfbfe; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; width: 100%; }
+input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.btn { font: inherit; font-weight: 700; border: 0; border-radius: 14px; padding: 11px 18px; background: var(--navy); color: #fff; cursor: pointer; text-decoration: none; display: inline-flex; gap: 6px; align-items: center; justify-content: center; }
+.btn.gold { background: var(--hi); color: var(--ink); box-shadow: 0 4px 0 #d9a800; }
+.btn.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+.btn.small { padding: 6px 12px; font-size: .9rem; border-radius: 10px; }
+.btn[disabled] { opacity: .55; cursor: default; }
+.linkbtn { background: none; border: 0; padding: 2px 0; font: inherit; color: var(--blue); font-weight: 700; cursor: pointer; text-decoration: none; text-align: start; }
+.authlinks { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; border-top: 1px dashed var(--line); padding-top: 10px; }
+.err { color: var(--red); margin: 0; font-weight: 700; }
+.ok { color: var(--ok); margin: 0; font-weight: 700; }
+.muted { color: var(--soft); font-size: .9rem; margin: 0; }
+.codein { font-size: 1.6rem; letter-spacing: 8px; text-align: center; font-variant-numeric: tabular-nums; }
+.check { display: flex; gap: 8px; align-items: center; font-weight: 500 !important; }
+.check input { width: auto; }
+.notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.notes li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.notes li:last-child { border-bottom: 0; }
+.notes li.new { font-weight: 700; }
+.notes li.new::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--red); margin-top: 9px; }
+.notes .tx { flex: 1; min-width: 0; }
+.notes .when { color: var(--soft); font-size: .82rem; white-space: nowrap; font-weight: 400; }
+.badge { background: var(--red); color: #fff; border-radius: 99px; font-size: .8rem; padding: 0 8px; }
+.kid { border-top: 6px solid var(--hi); }
+.kid .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.kid h3 { margin: 0; font-family: var(--f-title); font-weight: 400; font-size: 1.6rem; line-height: 1.2; }
+.kid .sub { color: var(--soft); font-size: .9rem; }
+.pct { font-family: var(--f-title); font-size: 1.8rem; color: var(--navy); line-height: 1; }
+.bar { height: 10px; border-radius: 99px; background: #eceefa; overflow: hidden; }
+.bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--navy), #3b3f9a); border-radius: inherit; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.facts div { background: #f3f4fb; border-radius: 12px; padding: 8px; text-align: center; }
+.facts b { display: block; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.facts span { color: var(--soft); font-size: .8rem; }
+.login-info { background: var(--hi-soft); border-radius: 12px; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.login-info b { font-size: 1.1rem; letter-spacing: 1px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.seg { display: flex; background: #eceefa; border-radius: 12px; padding: 4px; gap: 4px; }
+.seg button { flex: 1; font: inherit; font-weight: 700; border: 0; background: none; border-radius: 9px; padding: 8px; cursor: pointer; color: var(--soft); }
+.seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 2px 0 #d5d7ee; }
+.req { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.req:last-child { border-bottom: 0; }
+.chip { display: inline-block; border-radius: 99px; padding: 1px 10px; font-size: .82rem; font-weight: 700; background: #eceefa; color: var(--soft); white-space: nowrap; }
+.chip.wait { background: var(--hi-soft); color: #8a6400; }
+.chip.ok { background: var(--ok-soft); color: var(--ok); }
+.chip.no { background: var(--red-soft); color: var(--red); }
+.state { text-align: center; padding: 40px 20px; }
+.credit { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; color: var(--soft); font-size: .8rem; border-top: 1px dashed var(--line); padding-top: 10px; }
+.credit a { color: var(--soft); }
+@media (max-width: 380px) { .facts { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="root"><div class="card state">⏳ جارٍ التحميل...</div></main>
+<script>
+(function () {
+"use strict";
+const CFG = window.QAIDA_CONFIG || {};
+const LM = window.LESSONS_META || [];
+const ORD = ["الأول","الثاني","الثالث","الرابع","الخامس","السادس","السابع","الثامن","التاسع","العاشر","الحادي عشر","الثاني عشر","الثالث عشر","الرابع عشر","الخامس عشر"];
+const root = document.getElementById("root");
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ERR = {
+  wrong_password: "البريد أو اسم المستخدم أو كلمة المرور غير صحيحة.",
+  short_pass: "كلمة المرور قصيرة: 6 أحرف أو أرقام على الأقل.",
+  bad_email: "البريد غير صحيح. تأكد من كتابته.",
+  email_taken: "هذا البريد مسجّل من قبل. جرّب «نسيت كلمة المرور».",
+  wrong_code: "الرمز غير صحيح. انظر الرسالة في بريدك وأعد كتابته.",
+  code_expired: "انتهت صلاحية الرمز. اطلب رمزاً جديداً.",
+  mail_quota: "وصل الموقع إلى حد الرسائل اليومي. حاول غداً.",
+  pass_mismatch: "كلمتا المرور غير متطابقتين.",
+  no_name: "اكتب الاسم.",
+  not_found: "لم نجد طالباً بهذا الاسم. تأكد من الكتابة (مع الرقم إن وُجد).",
+  wrong_pin: "الرمز غير صحيح. الرمز 4 أرقام، تجده على بطاقة الطالب أو عند معلمه.",
+  no_pin: "ليس لهذا الطالب رمز بعد. اطلب من معلمه أن ينشئ له رمزاً.",
+  bad_pin: "اختر رمزاً من 4 أرقام.",
+  bad_group: "اختر الحلقة.",
+  too_many: "لديك طلبات كثيرة بانتظار المعلم. انتظر حتى يقرّها.",
+  rate_limited: "محاولات كثيرة في وقت قصير. انتظر بضع دقائق ثم حاول.",
+  server_error: "حدث خطأ في السجل. حاول بعد قليل.",
+  unknown_action: "صفحة أولياء الأمور تحتاج تحديث السجل (الإصدار 13). أخبر إدارة الموقع.",
+  network: "تعذّر الاتصال. تأكد من الإنترنت ثم حاول."
+};
+const errText = (e) => ERR[e] || ("خطأ: " + e);
+const KEY = "parent-cred";
+let cred = null;
+try { cred = JSON.parse(sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || "null"); } catch (e) {}
+const S = { mode: "login", email: "", login: "", msg: "", err: "", data: null, add: "link", showPin: {}, settings: false };
+
+async function post(body) {
+  try { const r = await fetch(CFG.backendUrl, { method: "POST", body: JSON.stringify(body) }); return await r.json(); }
+  catch (e) { return { error: "network" }; }
+}
+const pub = (action, extra) => post(Object.assign({}, extra || {}, { action }));
+const call = (action, extra) => post(Object.assign({}, extra || {}, { action, login: cred.login, pass: cred.pass }));
+async function busy(btn, fn) { if (btn) btn.disabled = true; try { return await fn(); } finally { if (btn && btn.isConnected) btn.disabled = false; } }
+function flash(id, text, good) { const el = $(id); if (el) { el.className = good ? "ok" : "err"; el.textContent = text || ""; } }
+function ago(iso) {
+  const t = Date.parse(iso); if (!t) return "";
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 2) return "الآن"; if (m < 60) return "قبل " + m + " دقيقة";
+  const h = Math.round(m / 60); if (h < 24) return "قبل " + h + " ساعة";
+  const d = Math.round(h / 24); return d === 1 ? "أمس" : "قبل " + d + " أيام";
+}
+const credit = () => `<footer class="credit"><span>من إنشاء م. كريم عادل اللوح</span><span dir="ltr">Created by Eng. Kareem Adel Allouh</span>
+  <a href="about.html">عن الموقع</a><a href="privacy.html">سياسة الخصوصية</a></footer>`;
+const top = () => `<div class="top"><a href="index.html?app"><img src="icons/wordmark-light.svg" alt="رحلة الحروف"></a><span>صفحة وليّ الأمر</span></div>`;
+
+/* ---------------- الدخول والتسجيل ---------------- */
+function renderAuth() {
+  const m = S.mode, err = S.err;
+  const links = `<div class="authlinks">
+    ${m !== "login" ? `<button type="button" class="linkbtn" data-mode="login">← لديّ حساب: دخول</button>` : `<button type="button" class="linkbtn" data-mode="signup">ليس لديك حساب؟ أنشئ حساباً جديداً</button>
+    <button type="button" class="linkbtn" data-mode="forgot">نسيت كلمة المرور؟</button>`}
+    <a class="linkbtn" href="teacher.html">معلم؟ سجل المعلم ←</a></div>`;
+  let h = top() + `<div class="hero"><h1>تابع <mark>رحلة</mark> ابنك</h1><p>تقدّمه في الدروس، وشهاداته، وواجباته، وتقرير أسبوعي يصلك على بريدك.</p></div>`;
+  if (m === "login") h += `<form class="card" id="lf"><h2>دخول وليّ الأمر</h2>
+    <label for="ll">البريد أو اسم المستخدم</label><input id="ll" dir="ltr" autocomplete="username" required value="${esc(S.login)}">
+    <label for="lp">كلمة المرور</label><input id="lp" type="password" dir="ltr" autocomplete="current-password" required>
+    <label class="check"><input type="checkbox" id="lr"> تذكّرني على هذا الجهاز</label>
+    ${S.msg ? `<p class="ok">${esc(S.msg)}</p>` : ""}${err ? `<p class="err">${esc(err)}</p>` : ""}
+    <button class="btn" type="submit">دخول</button>${links}</form>`;
+  if (m === "signup") h += `<form class="card" id="sf"><h2>حساب جديد لوليّ الأمر</h2>
+    <label for="sn">اسمك</label><input id="sn" maxlength="60" required placeholder="مثال: أبو أحمد / خالد محمد">
+    <label for="se">بريدك الإلكتروني</label><input id="se" type="email" dir="ltr" autocomplete="email" required>
+    <p class="muted">عليه يصلك رمز التأكيد، ثم التقرير الأسبوعي لأبنائك.</p>
+    <label for="sp">كلمة المرور</label><input id="sp" type="password" dir="ltr" autocomplete="new-password" minlength="6" required placeholder="6 أحرف أو أرقام على الأقل">
+    <label for="sp2">أعد كتابة كلمة المرور</label><input id="sp2" type="password" dir="ltr" autocomplete="new-password" required>
+    ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" type="submit">أرسل رمز التأكيد إلى بريدي</button>${links}</form>`;
+  if (m === "verify" || m === "reset") h += `<form class="card" id="vf"><h2>${m === "verify" ? "تأكيد البريد" : "كلمة مرور جديدة"}</h2>
+    <p class="muted">أرسلنا رمزاً من 6 أرقام إلى <b dir="ltr">${esc(S.email || S.login)}</b>. انظر أيضاً في البريد غير المرغوب فيه.</p>
+    <label for="vc">الرمز</label><input id="vc" class="codein" inputmode="numeric" autocomplete="one-time-code" dir="ltr" maxlength="6" required>
+    ${m === "reset" ? `<label for="np">كلمة المرور الجديدة</label><input id="np" type="password" dir="ltr" autocomplete="new-password" minlength="6" required>` : ""}
+    ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" type="submit">${m === "verify" ? "تأكيد وإنشاء الحساب" : "حفظ كلمة المرور"}</button>${links}</form>`;
+  if (m === "forgot") h += `<form class="card" id="ff"><h2>نسيت كلمة المرور</h2>
+    <label for="fl">بريدك أو اسم المستخدم</label><input id="fl" dir="ltr" required>
+    ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" type="submit">أرسل رمزاً إلى بريدي</button>${links}</form>`;
+  root.innerHTML = h + credit();
+  S.err = "";
+  root.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { S.mode = b.dataset.mode; S.msg = ""; render(); });
+  const fail = (j) => { S.err = errText(j.error); render(); };
+  const enter = async (login, pass, remember) => {
+    cred = { login, pass };
+    const j = await call("parent.data");
+    if (j.error) { cred = null; return fail(j); }
+    try { sessionStorage.setItem(KEY, JSON.stringify(cred)); if (remember) localStorage.setItem(KEY, JSON.stringify(cred)); } catch (e) {}
+    S.data = j; render(); markSeen();
+  };
+  if ($("lf")) $("lf").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, () => enter($("ll").value.trim(), $("lp").value, $("lr").checked)); };
+  if ($("sf")) $("sf").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
+    if ($("sp").value !== $("sp2").value) return fail({ error: "pass_mismatch" });
+    const j = await pub("signup.start", { role: "parent", name: $("sn").value.trim(), email: $("se").value.trim(), pass: $("sp").value });
+    if (j.error) return fail(j);
+    S.email = $("se").value.trim().toLowerCase(); S.newPass = $("sp").value; S.mode = "verify"; render();
+  }); };
+  if ($("ff")) $("ff").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
+    const j = await pub("pw.forgot", { role: "parent", login: $("fl").value.trim() });
+    if (j.error) return fail(j);
+    S.login = $("fl").value.trim(); S.email = ""; S.mode = "reset"; render();
+  }); };
+  if ($("vf")) $("vf").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
+    if (S.mode === "verify") {
+      const j = await pub("signup.verify", { email: S.email, code: $("vc").value.trim() });
+      if (j.error) return fail(j);
+      S.welcome = j.username; await enter(S.email, S.newPass, false); S.newPass = "";
+    } else {
+      const j = await pub("pw.reset", { role: "parent", login: S.login, code: $("vc").value.trim(), newPass: $("np").value });
+      if (j.error) return fail(j);
+      S.msg = "تغيّرت كلمة المرور ✓ ادخل بها الآن."; S.mode = "login"; render();
+    }
+  }); };
+}
+
+/* ---------------- لوحة وليّ الأمر ---------------- */
+function lessonsPassed(c) {
+  const d = c.detail || {}, lx = d.lx || {};
+  let n = Number(c.best) >= 8 ? 1 : 0;
+  Object.keys(lx).forEach(k => { if (+k > 1 && Number((lx[k] || {}).best) >= 8) n++; });
+  return n;
+}
+const hwText = (h) => { const L = LM.find(x => x.n === h.lesson); return "الدرس " + (ORD[h.lesson - 1] || h.lesson) + (L ? ": " + L.title : "") + (h.due ? " · حتى " + new Date(h.due + "T12:00:00").toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long" }) : ""); };
+function renderHome() {
+  const D = S.data, me = D.me, kids = D.children || [], seen = D.lastSeen || 0;
+  const notes = (D.notes || []).filter((n, i, a) => n.kind !== "hw" || a.findIndex(x => x.kind === "hw" && x.hw.id === n.hw.id && x.sid === n.sid) === i);
+  const fresh = notes.filter(n => (Date.parse(n.ts) || 0) > seen && n.kind !== "idle").length;
+  let h = top() + `<div class="hero"><h1>أهلاً ${esc(me.name)}</h1>
+    <p>${kids.length ? "تابع تقدّم " + (kids.length === 1 ? "ابنك" : "أبنائك") + " هنا، ويصلك ملخص أسبوعي على بريدك." : "ابدأ بإضافة ابنك إلى حسابك من الأسفل."}</p>
+    ${S.welcome ? `<p>✅ أُنشئ حسابك. اسم المستخدم: <b dir="ltr">${esc(S.welcome)}</b> (أو ادخل ببريدك).</p>` : ""}
+    <div class="row"><button class="btn small ghost" id="refresh">↻ تحديث</button><button class="btn small ghost" id="settings">⚙️ الإعدادات</button><button class="btn small ghost" id="out">خروج</button></div></div>`;
+  if (S.settings) h += `<div class="card"><h2>⚙️ الإعدادات</h2>
+    <label class="check"><input type="checkbox" id="wk" ${me.weekly ? "checked" : ""}> أرسل لي ملخصاً أسبوعياً على بريدي <bdi dir="ltr">${esc(me.email)}</bdi> (كل خميس)</label>
+    <form class="row" id="pwf"><input id="npw" type="password" dir="ltr" minlength="6" autocomplete="new-password" placeholder="كلمة مرور جديدة" style="flex:1;min-width:180px" aria-label="كلمة مرور جديدة"><button class="btn small" type="submit">تغيير كلمة المرور</button></form>
+    <p id="setmsg"></p><p class="muted">اسم المستخدم: <bdi dir="ltr">${esc(me.user)}</bdi></p></div>`;
+  h += `<div class="card"><h2>🔔 الإشعارات ${fresh ? `<span class="badge">${fresh} جديد</span>` : ""}</h2>
+    ${notes.length ? `<ul class="notes">${notes.slice(0, 15).map(n => `<li class="${(Date.parse(n.ts) || 0) > seen && n.kind !== "idle" ? "new" : ""}"><span class="tx">${esc(n.text)}${n.kind === "hw" ? `: ${esc(hwText(n.hw))}${n.hw.note ? " — " + esc(n.hw.note) : ""}` : ""}</span><span class="when">${n.kind === "idle" ? "" : esc(ago(n.ts))}</span></li>`).join("")}</ul>`
+      : `<p class="muted">لا إشعارات بعد. تظهر هنا نتائج الاختبارات والشهادات والواجبات وأيام الغياب.</p>`}</div>`;
+  kids.forEach(c => {
+    const pct = Math.max(0, Math.min(100, Number(c.progress) || 0)), passed = lessonsPassed(c), hw = (c.homework || []).length;
+    h += `<div class="card kid"><div class="head"><div><h3>${esc(c.name)}</h3><div class="sub">${esc(c.group || "بلا حلقة")}${c.teacher ? " · المعلم: " + esc(c.teacher) : ""}</div></div>
+      <span class="pct">${pct}%</span></div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <p class="muted">أين وصل: <b>${esc(c.position || "لم يبدأ بعد")}</b></p>
+      <div class="facts"><div><b>${passed}</b><span>شهادة درس</span></div><div><b>${hw}</b><span>واجب حديث</span></div><div><b>${c.lastSeen ? esc(ago(c.lastSeen)) : "—"}</b><span>آخر تدريب</span></div></div>
+      <div class="login-info"><span class="muted">دخول الطالب:</span><span>اسم المستخدم <b dir="auto">${esc(c.username)}</b></span>
+        <span>الرمز <b dir="ltr">${c.pin ? (S.showPin[c.sid] ? esc(c.pin) : "••••") : "—"}</b> ${c.pin ? `<button class="linkbtn" data-pin="${esc(c.sid)}">${S.showPin[c.sid] ? "إخفاء" : "إظهار"}</button>` : ""}</span></div>
+      <div class="row"><a class="btn gold small" href="report.html#${esc(c.reportKey)}">📄 التقرير الكامل والشهادات</a>
+        <a class="btn ghost small" href="index.html#u=${encodeURIComponent(c.username)}">▶️ افتح دروسه</a>
+        <button class="btn ghost small" data-unlink="${esc(c.sid)}">إزالة من حسابي</button></div></div>`;
+  });
+  const reqs = D.requests || [];
+  h += `<div class="card"><h2>➕ أضف ابنك</h2>
+    <div class="seg" role="group" aria-label="نوع الإضافة"><button type="button" data-add="link" aria-pressed="${S.add === "link"}">ابني مسجّل عند المعلم</button><button type="button" data-add="new" aria-pressed="${S.add === "new"}">ابني جديد</button></div>
+    ${S.add === "link" ? `<form id="linkf" class="card" style="box-shadow:none;padding:0">
+      <p class="muted">اكتب اسم المستخدم والرمز من بطاقة دخوله، أو اطلبهما من معلمه.</p>
+      <label for="ku">اسم المستخدم</label><input id="ku" required autocapitalize="off" spellcheck="false">
+      <label for="kp">الرمز (4 أرقام)</label><input id="kp" inputmode="numeric" maxlength="4" pattern="[0-9٠-٩]{4}" dir="ltr" required class="codein">
+      <button class="btn" type="submit">اربطه بحسابي</button><p id="linkmsg"></p></form>`
+    : `<form id="reqf" class="card" style="box-shadow:none;padding:0">
+      <p class="muted">يصل طلبك إلى معلم الحلقة، وبعد قبوله يُسجَّل ابنك ويظهر هنا.</p>
+      <label for="rn">اسم الطالب الكامل</label><input id="rn" maxlength="40" required>
+      <label for="rg">الحلقة</label><select id="rg" required><option value="">— اختر الحلقة —</option>${(D.groups || []).map(g => `<option>${esc(g)}</option>`).join("")}</select>
+      <label for="ru">اسم المستخدم الذي يدخل به (بالعربية، اختياري)</label><input id="ru" maxlength="20" placeholder="مثال: أحمد" autocapitalize="off" spellcheck="false">
+      <label for="rp">اختر له رمزاً من 4 أرقام</label><input id="rp" inputmode="numeric" maxlength="4" pattern="[0-9٠-٩]{4}" dir="ltr" required class="codein">
+      <p class="muted">احفظ الرمز وعلّمه لابنك، فبه يدخل مع اسم المستخدم.</p>
+      <button class="btn" type="submit">أرسل الطلب إلى المعلم</button><p id="reqmsg"></p></form>`}
+    ${reqs.length ? `<div><b>طلباتك</b>${reqs.map(r => `<div class="req"><span>${esc(r.name)} <span class="muted">· ${esc(r.group)}</span></span>
+      <span>${r.status === "مقبول" ? `<span class="chip ok">قُبل ✓</span>` : r.status === "مرفوض" ? `<span class="chip no">لم يُقبل</span>` : `<span class="chip wait">بانتظار المعلم</span> <button class="linkbtn" data-cancel="${esc(r.id)}">إلغاء</button>`}</span></div>`).join("")}</div>` : ""}
+  </div>`;
+  root.innerHTML = h + credit();
+  $("refresh").onclick = (e) => busy(e.currentTarget, reload);
+  $("out").onclick = () => { cred = null; S.data = null; try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); } catch (e) {} S.mode = "login"; render(); };
+  $("settings").onclick = () => { S.settings = !S.settings; render(); };
+  if ($("wk")) $("wk").onchange = async (e) => { const j = await call("parent.settings", { weekly: e.target.checked }); if (j.error) return flash("setmsg", errText(j.error)); S.data.me.weekly = e.target.checked; flash("setmsg", e.target.checked ? "سيصلك الملخص كل خميس ✓" : "أُوقف الملخص الأسبوعي ✓", true); };
+  if ($("pwf")) $("pwf").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
+    const np = $("npw").value; const j = await call("parent.password", { newPass: np });
+    if (j.error) return flash("setmsg", errText(j.error));
+    cred.pass = np; try { sessionStorage.setItem(KEY, JSON.stringify(cred)); if (localStorage.getItem(KEY)) localStorage.setItem(KEY, JSON.stringify(cred)); } catch (x) {}
+    $("npw").value = ""; flash("setmsg", "تغيّرت كلمة المرور ✓", true);
+  }); };
+  root.querySelectorAll("[data-pin]").forEach(b => b.onclick = () => { S.showPin[b.dataset.pin] = !S.showPin[b.dataset.pin]; render(); });
+  root.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { S.add = b.dataset.add; render(); });
+  root.querySelectorAll("[data-unlink]").forEach(b => b.onclick = (e) => busy(e.currentTarget, async () => {
+    if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "متأكد؟ اضغط مرة أخرى"; return; }
+    const j = await call("parent.unlink", { sid: b.dataset.unlink }); if (!j.error) await reload();
+  }));
+  root.querySelectorAll("[data-cancel]").forEach(b => b.onclick = (e) => busy(e.currentTarget, async () => { await call("parent.cancel", { id: b.dataset.cancel }); await reload(); }));
+  if ($("linkf")) $("linkf").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
+    const j = await call("parent.link", { u: $("ku").value.trim(), pin: $("kp").value.trim() });
+    if (j.error) return flash("linkmsg", errText(j.error));
+    await reload(); flash("linkmsg", "رُبط " + j.name + " بحسابك ✓", true);
+  }); };
+  if ($("reqf")) $("reqf").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
+    const j = await call("parent.request", { name: $("rn").value.trim(), group: $("rg").value, username: $("ru").value.trim(), pin: $("rp").value.trim() });
+    if (j.error) return flash("reqmsg", errText(j.error));
+    await reload(); flash("reqmsg", "أُرسل الطلب إلى المعلم ✓ يصلك بريد عند قبوله.", true);
+  }); };
+}
+async function reload() {
+  const j = await call("parent.data");
+  if (j.error === "wrong_password") { cred = null; S.data = null; S.err = errText(j.error); return render(); }
+  if (j.error) { S.err = errText(j.error); return render(); }
+  S.data = j; render();
+}
+// يُعلَّم ما ظهر من إشعارات كمقروء (بعد عرضه، فيبقى «جديد» في هذه الزيارة)
+function markSeen() { setTimeout(() => { if (cred) call("parent.seen"); }, 1500); }
+function render() {
+  if (!CFG.backendUrl) { root.innerHTML = top() + `<div class="card state">لم يُربط الموقع بسجل بعد.</div>`; return; }
+  if (!cred || !S.data) return renderAuth();
+  renderHome();
+}
+if (cred) { root.innerHTML = top() + `<div class="card state">⏳ جارٍ التحميل...</div>`; reload().then(markSeen); }
+else render();
+})();
+</script>
+</body>
+</html>

@@ -42,6 +42,11 @@ header .who { flex: 1; min-width: 0; }
 .muted { color: var(--soft); font-size: .88rem; }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; min-width: 0; }
 .login { max-width: 420px; margin: 10vh auto 0; display: flex; flex-direction: column; gap: 10px; }
+.authlinks { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; border-top: 1px dashed var(--line, #dcddf0); padding-top: 10px; margin-top: 4px; }
+.linkbtn { background: none; border: 0; padding: 2px 0; font: inherit; color: var(--blue, #2a5fd0); font-weight: 700; cursor: pointer; text-decoration: none; }
+.codein { font-size: 1.6rem; letter-spacing: 8px; text-align: center; font-variant-numeric: tabular-nums; }
+.pending { border: 2px solid var(--gold, #ffd23f); }
+.pinbox { display: inline-flex; gap: 8px; align-items: center; }
 input, select { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fafaff; width: 100%; }
 label { font-weight: 700; font-size: .92rem; }
 .err { color: var(--red); font-weight: 700; margin: 0; }
@@ -180,7 +185,7 @@ function lessonOf(s, n) {
   return { stages: x.stages || [], games: x.games || [], best: Number(x.best) || 0, tries: Number(x.tries) || 0, passedAt: x.passedAt };
 }
 const passedList = (s) => LESSONS_T.filter(L => lessonOf(s, L.n).best >= 8).map(L => L.n);
-const NEED_VERSION = 12;
+const NEED_VERSION = 13;
 // عدد الخطوات المنجزة في درس (المراحل + اللعبتان + الاختبار)
 function stepsDone(s, L) {
   const x = lessonOf(s, L.n);
@@ -207,7 +212,14 @@ const ERR = {
   admin_only: "هذا للمدير فقط.",
   user_taken: "اسم المستخدم مستعمل من قبل.",
   bad_user: "اسم المستخدم: أحرف إنجليزية أو أرقام فقط، بلا مسافات.",
-  short_pass: "كلمة المرور قصيرة جداً.",
+  short_pass: "كلمة المرور قصيرة: 6 أحرف أو أرقام على الأقل.",
+  bad_email: "البريد غير صحيح. تأكد من كتابته.",
+  email_taken: "هذا البريد مسجّل من قبل. جرّب «نسيت كلمة المرور».",
+  wrong_code: "الرمز غير صحيح. انظر الرسالة في بريدك وأعد كتابته.",
+  code_expired: "انتهت صلاحية الرمز. اطلب رمزاً جديداً.",
+  mail_quota: "وصل الموقع إلى حد الرسائل اليومي. حاول غداً.",
+  pass_mismatch: "كلمتا المرور غير متطابقتين.",
+  already: "قُرّر هذا الطلب من قبل.",
   group_taken: "توجد حلقة بهذا الاسم.",
   no_name: "اكتب الاسم.",
   not_found: "لم يُعثر عليه (ربما حُذف). حدّث الصفحة.",
@@ -225,7 +237,7 @@ const errText = (e) => ERR[e] || ("خطأ: " + e);
 
 let cred = null; try { cred = JSON.parse(sessionStorage.getItem("teacher-cred") || "null"); } catch (e) {}
 const UI = { picked: new Set(), tab: "students", sel: null, q: "", grp: "", sortBy: "lastSeen", lastCode: null, confirm: null, editT: null, editG: null };
-let wdata = null, sdata = null, adata = null, hwdata = null, vdata = null;
+let wdata = null, sdata = null, adata = null, hwdata = null, vdata = null, rdata = null;
 let data = null, tdata = null, gdata = null, loginErr = "", offline = false, cachedAt = null;
 /* نسخة محفوظة من آخر بيانات، لعرضها دون إنترنت (على جهاز المعلم فقط) */
 async function sha(t) {
@@ -270,9 +282,14 @@ async function call(action, extra) {
     return await r.json();
   } catch (e) { return { error: "network" }; }
 }
+// أوامر عامة بلا دخول (التسجيل، استعادة كلمة المرور)
+async function pub(action, extra) {
+  try { const r = await fetch(CFG.backendUrl, { method: "POST", body: JSON.stringify(Object.assign({}, extra || {}, { action })) }); return await r.json(); }
+  catch (e) { return { error: "network" }; }
+}
 function flash(id, text, good) { const el = $(id); if (el) { el.className = good ? "ok msg" : "err msg"; el.textContent = text || ""; } }
 async function busy(btn, fn) { if (btn) btn.disabled = true; try { return await fn(); } finally { if (btn && btn.isConnected) btn.disabled = false; } }
-function logout() { cred = null; data = tdata = gdata = wdata = sdata = adata = hwdata = vdata = null; offline = false; try { sessionStorage.removeItem("teacher-cred"); localStorage.removeItem(CACHE_KEY); } catch (e) {} render(); }
+function logout() { cred = null; data = tdata = gdata = wdata = sdata = adata = hwdata = vdata = rdata = null; offline = false; try { sessionStorage.removeItem("teacher-cred"); localStorage.removeItem(CACHE_KEY); } catch (e) {} render(); }
 /* الخروج التلقائي بعد 30 دقيقة دون استعمال (لحماية السجل على الأجهزة المشتركة) */
 const IDLE_MIN = 30;
 let lastAct = Date.now();
@@ -288,6 +305,7 @@ async function load() {
   }
   if (j.error) { loginErr = errText(j.error); if (!data) { cred = null; } render(); return; }
   data = j; loginErr = ""; offline = false; saveCache(j);
+  if (Number(j.version) >= 13) await loadRequests();
   if (data.me.admin && UI.tab === "teachers") await loadTeachers();
   window.addEventListener("online", () => { if (offline) load(); }, { once: true });
   if (data.me.admin && UI.tab === "groups") await loadGroups();
@@ -298,6 +316,8 @@ async function loadVoices() { const j = await call("voice.list", { status: UI.vs
 async function loadHw() { const j = await call("hw.list"); hwdata = j.error ? { error: j.error } : j; }
 async function loadAudit() { const j = await call("audit.list"); adata = j.error ? { error: j.error } : j; }
 async function loadWeekly() { const j = await call("weekly"); wdata = j.error ? { error: j.error } : j; }
+async function loadRequests() { const j = await call("requests.list"); rdata = j.error ? { error: j.error } : j; }
+const pendingReqs = () => ((rdata && rdata.requests) || []).filter(r => r.status === "بانتظار المعلم");
 async function loadTeachers() { const j = await call("teachers.list"); if (!j.error) tdata = j; }
 async function loadGroups() { const j = await call("groups.list"); if (!j.error) gdata = j; }
 
@@ -310,9 +330,9 @@ function render() {
   if (!cred || !data) return renderLogin();
   const me = data.me;
   const tabs = me.admin
-    ? [["students", "👧 الطلاب"], ["hw", "📝 الواجبات"], ["weekly", "📊 الأسبوع"], ["stats", "📈 الإحصاءات"], ["teachers", "👩‍🏫 المعلمون"], ["groups", "🏷️ الحلقات"],
+    ? [["students", "👧 الطلاب"], ["requests", "📨 الطلبات" + (pendingReqs().length ? ` (${pendingReqs().length})` : "")], ["hw", "📝 الواجبات"], ["weekly", "📊 الأسبوع"], ["stats", "📈 الإحصاءات"], ["teachers", "👩‍🏫 المعلمون"], ["groups", "🏷️ الحلقات"],
        ["voices", "🎙️ بنك الأصوات"], ...(me.main ? [["audit", "🧾 سجل التعديلات"]] : []), ["account", "🔐 حسابي"]]
-    : [["students", "👧 طلابي"], ["hw", "📝 الواجبات"], ["weekly", "📊 الأسبوع"], ["stats", "📈 الإحصاءات"], ["account", "🔐 حسابي"]];
+    : [["students", "👧 طلابي"], ["requests", "📨 الطلبات" + (pendingReqs().length ? ` (${pendingReqs().length})` : "")], ["hw", "📝 الواجبات"], ["weekly", "📊 الأسبوع"], ["stats", "📈 الإحصاءات"], ["account", "🔐 حسابي"]];
   if (!tabs.some(t => t[0] === UI.tab)) UI.tab = "students";
   let h = `<header><img class="logo" src="icons/rehla.svg" alt="" width="40" height="40"><h1>${me.admin ? "لوحة المدير" : "سجل المعلم"}</h1>
     <span class="who"><span class="chip ${me.admin ? "adm" : "grp"}">${me.main ? "المدير" : me.admin ? "مدير مساعد" : "معلم"}</span> <b>${esc(me.name)}</b>
@@ -326,7 +346,7 @@ function render() {
     <li>اختر الدالة <code>setup</code> واضغط «تنفيذ» (تُصلح السجلات القديمة من سجل النشاط).</li>
     <li>نشر ← إدارة عمليات النشر ← ✏️ ← الإصدار: <b>إصدار جديد</b> ← نشر.</li></ol></div>`;
   if (offline) h += `<div class="offbar">📴 غير متصل بالإنترنت — تعرض آخر بيانات محفوظة (${new Date(cachedAt).toLocaleString("ar-EG")}). التعديل يعود عند الاتصال.</div>`;
-  h += ({ students: studentsTab, hw: hwTab, voices: voicesTab, weekly: weeklyTab, stats: statsTab, audit: auditTab, teachers: teachersTab, groups: groupsTab, account: accountTab })[UI.tab]();
+  h += ({ requests: requestsTab, students: studentsTab, hw: hwTab, voices: voicesTab, weekly: weeklyTab, stats: statsTab, audit: auditTab, teachers: teachersTab, groups: groupsTab, account: accountTab })[UI.tab]();
   h += credit();
   root.innerHTML = h;
   if (offline) root.querySelectorAll("form button[type=submit], #askreset, #askdel").forEach(b => b.disabled = true);
@@ -336,6 +356,7 @@ function render() {
   root.querySelectorAll("[data-tab]").forEach(b => b.onclick = async () => {
     UI.tab = b.dataset.tab; UI.confirm = null;
     if (UI.tab === "teachers" && !tdata) await loadTeachers();
+    if (UI.tab === "requests") { render(); await loadRequests(); }
     if (UI.tab === "groups" && !gdata) await loadGroups();
     if (UI.tab === "weekly" && !wdata) { render(); await loadWeekly(); }
     if (UI.tab === "stats" && !sdata) { render(); await loadStats(); }
@@ -344,23 +365,102 @@ function render() {
     if (UI.tab === "voices" && !vdata) { render(); await loadVoices(); }
     render();
   });
-  ({ students: bindStudents, hw: bindHw, voices: bindVoices, weekly: bindWeekly, stats: bindStats, audit: bindAudit, teachers: bindTeachers, groups: bindGroups, account: bindAccount })[UI.tab]();
+  ({ requests: bindRequests, students: bindStudents, hw: bindHw, voices: bindVoices, weekly: bindWeekly, stats: bindStats, audit: bindAudit, teachers: bindTeachers, groups: bindGroups, account: bindAccount })[UI.tab]();
 }
 
 const credit = () => `<footer class="credit"><span>من إنشاء م. كريم عادل اللوح</span><span dir="ltr">Created by Eng. Kareem Adel Allouh</span><a href="about.html">عن الموقع · About</a> <a href="privacy.html">سياسة الخصوصية</a></footer>`;
+const AUTH = { mode: "login", email: "", login: "", msg: "", user: "" };
 function renderLogin() {
-  root.innerHTML = `<form class="panel login" id="lf"><h1>سجل المعلم</h1>
-    <label for="un">اسم المستخدم</label><input id="un" autocomplete="username" dir="ltr" required>
+  const m = AUTH.mode, err = loginErr || AUTH.err || "";
+  const links = `<div class="authlinks">
+    ${m !== "login" ? `<button type="button" class="linkbtn" data-mode="login">← لديّ حساب: دخول</button>` : `<button type="button" class="linkbtn" data-mode="signup">معلم جديد؟ أنشئ حسابك</button>
+    <button type="button" class="linkbtn" data-mode="forgot">نسيت كلمة المرور؟</button>`}
+    <a class="linkbtn" href="parent.html">وليّ أمر؟ صفحة أولياء الأمور ←</a></div>`;
+  let f = "";
+  if (m === "login") f = `<form class="panel login" id="lf"><h1>سجل المعلم</h1>
+    <label for="un">اسم المستخدم أو البريد</label><input id="un" autocomplete="username" dir="ltr" required value="${esc(AUTH.user)}">
     <label for="pw">كلمة المرور</label><input id="pw" type="password" autocomplete="current-password" dir="ltr" required>
-    ${loginErr ? `<p class="err">${esc(loginErr)}</p>` : ""}<button class="btn" type="submit">دخول</button>
-    <a class="muted" href="index.html#teacher">استعراض الدروس في وضع المعلم ←</a></form>` + credit();
-  $("lf").onsubmit = (e) => {
+    ${AUTH.msg ? `<p class="ok">${esc(AUTH.msg)}</p>` : ""}${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" type="submit">دخول</button>
+    ${links}<a class="muted" href="index.html#teacher">استعراض الدروس في وضع المعلم ←</a></form>`;
+  if (m === "signup") f = `<form class="panel login" id="sf"><h1>حساب معلم جديد</h1>
+    <p class="muted">بعد تأكيد بريدك يصل طلبك إلى المدير، فيقبله ويسند إليك حلقاتك.</p>
+    <label for="sn">الاسم الكامل</label><input id="sn" maxlength="60" required placeholder="مثال: الأستاذ أحمد محمد">
+    <label for="se">البريد الإلكتروني</label><input id="se" type="email" dir="ltr" autocomplete="email" required>
+    <label for="sp">كلمة المرور</label><input id="sp" type="password" dir="ltr" autocomplete="new-password" minlength="6" required placeholder="6 أحرف أو أرقام على الأقل">
+    <label for="sp2">أعد كتابة كلمة المرور</label><input id="sp2" type="password" dir="ltr" autocomplete="new-password" required>
+    ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" type="submit">أرسل رمز التأكيد إلى بريدي</button>${links}</form>`;
+  if (m === "verify" || m === "reset") f = `<form class="panel login" id="vf"><h1>${m === "verify" ? "تأكيد البريد" : "كلمة مرور جديدة"}</h1>
+    <p>أرسلنا رمزاً من 6 أرقام إلى <b dir="ltr">${esc(AUTH.email || AUTH.login)}</b>. انظر أيضاً في البريد غير المرغوب فيه.</p>
+    <label for="vc">الرمز</label><input id="vc" inputmode="numeric" autocomplete="one-time-code" dir="ltr" maxlength="6" required class="codein">
+    ${m === "reset" ? `<label for="np">كلمة المرور الجديدة</label><input id="np" type="password" dir="ltr" autocomplete="new-password" minlength="6" required>` : ""}
+    ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" type="submit">${m === "verify" ? "تأكيد" : "حفظ كلمة المرور"}</button>${links}</form>`;
+  if (m === "forgot") f = `<form class="panel login" id="ff"><h1>نسيت كلمة المرور</h1>
+    <label for="fl">بريدك أو اسم المستخدم</label><input id="fl" dir="ltr" required>
+    ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" type="submit">أرسل رمزاً إلى بريدي</button>${links}</form>`;
+  if (m === "done") f = `<div class="panel login"><h1>✅ أُرسل طلبك</h1>
+    <p>اسم المستخدم الخاص بك: <b class="code" dir="ltr">${esc(AUTH.user)}</b> (تستطيع الدخول به أو ببريدك).</p>
+    <p>طلبك الآن <b>بانتظار موافقة المدير</b>. سيصلك بريد عند قبوله، ثم تدخل من هذه الصفحة.</p>${links}</div>`;
+  root.innerHTML = f + credit();
+  AUTH.err = "";
+  root.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { AUTH.mode = b.dataset.mode; AUTH.msg = ""; loginErr = ""; render(); });
+  const fail = (j) => { AUTH.err = errText(j.error); render(); };
+  if ($("lf")) $("lf").onsubmit = (e) => {
     e.preventDefault();
     cred = { user: $("un").value.trim(), pass: $("pw").value };
-    loginErr = "";
+    loginErr = ""; AUTH.msg = "";
     try { sessionStorage.setItem("teacher-cred", JSON.stringify(cred)); } catch (x) {}
     busy(e.submitter, load);
   };
+  if ($("sf")) $("sf").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
+    if ($("sp").value !== $("sp2").value) return fail({ error: "pass_mismatch" });
+    const j = await pub("signup.start", { role: "teacher", name: $("sn").value.trim(), email: $("se").value.trim(), pass: $("sp").value });
+    if (j.error) return fail(j);
+    AUTH.email = $("se").value.trim().toLowerCase(); AUTH.mode = "verify"; render();
+  }); };
+  if ($("ff")) $("ff").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
+    const j = await pub("pw.forgot", { role: "teacher", login: $("fl").value.trim() });
+    if (j.error) return fail(j);
+    AUTH.login = $("fl").value.trim(); AUTH.email = ""; AUTH.mode = "reset"; render();
+  }); };
+  if ($("vf")) $("vf").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
+    if (AUTH.mode === "verify") {
+      const j = await pub("signup.verify", { email: AUTH.email, code: $("vc").value.trim() });
+      if (j.error) return fail(j);
+      AUTH.user = j.username; AUTH.mode = "done"; render();
+    } else {
+      const j = await pub("pw.reset", { role: "teacher", login: AUTH.login, code: $("vc").value.trim(), newPass: $("np").value });
+      if (j.error) return fail(j);
+      AUTH.user = j.username || AUTH.login; AUTH.msg = "تغيّرت كلمة المرور ✓ ادخل بها الآن."; AUTH.mode = "login"; render();
+    }
+  }); };
+}
+
+/* ---------------- طلبات أولياء الأمور لإضافة أبنائهم ---------------- */
+function requestsTab() {
+  if (!rdata) return `<div class="panel"><p class="muted">جارٍ التحميل...</p></div>`;
+  if (rdata.error) return `<div class="panel"><p class="err">${esc(errText(rdata.error))}</p></div>`;
+  const R = rdata.requests || [], P = R.filter(r => r.status === "بانتظار المعلم"), done = R.filter(r => r.status !== "بانتظار المعلم");
+  const card = (r) => `<div class="panel pending"><h2>${esc(r.name)} <span class="chip grp">${esc(r.group)}</span></h2>
+    <p class="muted">طلبه وليّ الأمر <b>${esc(r.parent)}</b> (<bdi dir="ltr">${esc(r.email)}</bdi>) · ${esc(ago(r.ts))}</p>
+    <div class="row r4"><div class="field"><label for="rq-u-${esc(r.id)}">اسم المستخدم للطالب</label><input id="rq-u-${esc(r.id)}" maxlength="20" value="${esc(r.username)}" autocapitalize="off" spellcheck="false"></div>
+      <div class="field"><label for="rq-n-${esc(r.id)}">اسم الطالب</label><input id="rq-n-${esc(r.id)}" maxlength="40" value="${esc(r.name)}"></div></div>
+    <p class="muted">رمز الدخول اختاره وليّ الأمر، فلا تحتاج أن تعطيه للطالب.</p>
+    <div class="actions" style="margin:0"><button class="btn small" data-rq-ok="${esc(r.id)}">✅ قبول وتسجيل الطالب</button>
+      <button class="btn ghost small" data-rq-no="${esc(r.id)}" style="color:var(--red)">❌ رفض</button><span class="msg" id="rqmsg-${esc(r.id)}"></span></div></div>`;
+  return `<div class="panel"><h2>📨 طلبات أولياء الأمور</h2><p class="muted">يسجّل وليّ الأمر في <a href="parent.html" target="_blank">صفحة أولياء الأمور</a>، ثم يطلب إضافة ابنه إلى حلقتك. تصلك رسالة بريد عند كل طلب، وبعد قبولك يُسجَّل الطالب ويُربط بحساب وليّ أمره.</p></div>
+    ${P.length ? P.map(card).join("") : `<div class="panel"><p class="muted">لا توجد طلبات جديدة.</p></div>`}
+    ${done.length ? `<div class="panel"><h2>طلبات سابقة</h2><div class="tablebox"><table><thead><tr><th>الطالب</th><th>الحلقة</th><th>وليّ الأمر</th><th>الحالة</th></tr></thead>
+      <tbody>${done.slice(0, 50).map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.group)}</td><td>${esc(r.parent)}</td><td>${r.status === "مقبول" ? `<span class="chip ok">✓ قُبل</span>` : `<span class="chip idle">رُفض</span>`} <span class="muted">${esc(r.by)}</span></td></tr>`).join("")}</tbody></table></div></div>` : ""}`;
+}
+function bindRequests() {
+  const decide = (approve) => (b) => b.onclick = (e) => busy(e.currentTarget, async () => {
+    const id = approve ? b.dataset.rqOk : b.dataset.rqNo;
+    const j = await call("request.decide", { id, approve, username: approve ? $("rq-u-" + id).value.trim() : "", name: approve ? $("rq-n-" + id).value.trim() : "" });
+    if (j.error) return flash("rqmsg-" + id, errText(j.error));
+    await loadRequests(); if (approve) await load(); render();
+  });
+  root.querySelectorAll("[data-rq-ok]").forEach(decide(true));
+  root.querySelectorAll("[data-rq-no]").forEach(decide(false));
 }
 
 /* ---------------- الطلاب ---------------- */
@@ -404,7 +504,7 @@ function studentsTab() {
       <select id="ag" aria-label="الحلقة">${groupOpts(UI.grp)}</select>
       <button class="btn" type="submit">➕ تسجيل</button>
     </div>
-    ${UI.lastCode ? `<p class="ok" style="margin-top:10px">اسم مستخدم ${esc(UI.lastCode.name)}: <b class="code">${esc(UI.lastCode.username)}</b>${UI.lastCode.renamed ? ` (كان «${esc(UI.lastCode.renamed)}» مستعملاً)` : ""} — أعطه للطالب ليدخل به («عندي اسم مستخدم»).</p>` : ""}
+    ${UI.lastCode ? `<p class="ok" style="margin-top:10px">${esc(UI.lastCode.name)}: اسم المستخدم <b class="code">${esc(UI.lastCode.username)}</b>${UI.lastCode.pin ? ` والرمز <b class="code" dir="ltr">${esc(UI.lastCode.pin)}</b>` : ""}${UI.lastCode.renamed ? ` (كان «${esc(UI.lastCode.renamed)}» مستعملاً)` : ""} — أعطهما للطالب ليدخل بهما، أو اطبع بطاقته.</p>` : ""}
     <p class="msg" id="addmsg"></p>
     <div class="actions" style="margin:6px 0 0"><button class="btn ghost small" type="button" id="impbtn" aria-expanded="${!!UI.imp}">📥 استيراد قائمة طلاب (من Excel)</button></div>
   </form>
@@ -424,6 +524,8 @@ function studentsTab() {
       <label for="mvg" class="muted">نقل إلى</label><select id="mvg">${groupOpts("")}</select><button class="btn small" id="domove">نقل</button>
       <button class="btn ghost small" id="pcards">🪪 بطاقات المحدّدين</button><button class="btn ghost small" id="unpick">إلغاء التحديد</button>
       <span class="msg" id="mvmsg"></span></div>` : ""}
+    ${Number(data.version) >= 13 && S.some(s => !s.pin) ? `<div class="warnbar" style="margin:10px 0"><b>🔢 ${S.filter(s => !s.pin).length} طالب بلا رمز دخول.</b> يدخلون الآن باسم المستخدم وحده. أنشئ لهم رموزاً من 4 أرقام، ثم اطبع بطاقاتهم وفيها الرمز.
+      <div class="actions" style="margin:6px 0 0"><button class="btn small" id="mkpins">🔢 أنشئ رموزاً لهم</button><span class="msg" id="pinmsg"></span></div></div>` : ""}
     <div class="actions" style="margin:10px 0"><button class="btn ghost small" id="cards" ${rows.length ? "" : "disabled"}>🪪 طباعة بطاقات الدخول (${rows.length})</button>
       <span class="muted">لكل طالب في القائمة المعروضة: اسمه، واسم المستخدم، ورمز QR يفتح الموقع ويُدخله مباشرة.</span></div>
     <div class="tablebox"><table class="students">
@@ -444,6 +546,8 @@ function studentsTab() {
     h += `<div class="panel"><h2>${esc(st.name)}</h2>
       <p class="muted">${esc(st.group) || "بلا حلقة"} · ${esc(st.position)}</p>
       ${st.username ? `<p>اسم المستخدم: <b class="code" dir="auto">${esc(st.username)}</b> <button class="btn ghost small" id="copyu" type="button">نسخ</button></p>` : ""}
+      ${Number(data.version) >= 13 ? `<p class="pinbox">رمز الدخول: ${st.pin ? `<b class="code" dir="ltr">${esc(st.pin)}</b>` : `<span class="chip idle">لا رمز بعد</span>`}
+        <button class="btn ghost small" id="newpin" type="button">${st.pin ? "🔄 رمز جديد" : "🔢 أنشئ رمزاً"}</button></p>` : ""}
       ${LESSONS_T.map(L => {
         const x = lessonOf(st, L.n), z = lessonState(st, L);
         const done = L.steps.map((_, i) => i < L.stages ? !!x.stages[i] : i < L.steps.length - 1 ? !!x.games[i - L.stages] : x.best >= 8);
@@ -527,13 +631,18 @@ function bindStudents() {
     if (j.error) return flash("repmsg", j.error === "unknown_action" ? "انشر كود الجدول الجديد أولاً (الإصدار 6)." : errText(j.error));
     await load(); flash("repmsg", j.fixed ? `أُصلح تقدّم ${j.fixed} طالب ✓` : "لا يوجد شيء ناقص ✓", true);
   });
+  if ($("mkpins")) $("mkpins").onclick = (e) => busy(e.currentTarget, async () => {
+    const j = await call("students.pins");
+    if (j.error) return flash("pinmsg", errText(j.error));
+    await load(); flash("pinmsg", `أُنشئ ${j.count} رمزاً ✓ اطبع البطاقات لتوزّعها.`, true);
+  });
   $("addf").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
     const name = $("an").value.trim();
     if (!name) return;
     const want = $("au2").value.trim();
     const j = await call("register", { name, group: $("ag").value, username: want });
     if (j.error) return flash("addmsg", errText(j.error));
-    UI.lastCode = { name, username: j.username, renamed: j.wanted && j.wanted !== j.username ? j.wanted : "" }; await load();
+    UI.lastCode = { name, username: j.username, pin: j.pin, renamed: j.wanted && j.wanted !== j.username ? j.wanted : "" }; await load();
   }); };
   const sid = UI.sel;
   if (!$("editst")) return;
@@ -553,6 +662,11 @@ function bindStudents() {
   $("plink").onclick = getLink(false);
   if ($("renew")) $("renew").onclick = getLink(true);
   if ($("copylink")) $("copylink").onclick = (e) => { const i = $("linkurl"); navigator.clipboard.writeText(i.value).then(() => { e.target.textContent = "نُسخ ✓"; }).catch(() => { i.select(); }); };
+  if ($("newpin")) $("newpin").onclick = (e) => busy(e.currentTarget, async () => {
+    const j = await call("student.pin", { sid });
+    if (j.error) return flash("stmsg", errText(j.error));
+    await load(); flash("stmsg", "الرمز الجديد: " + j.pin + " ✓ أعطه للطالب (الرمز القديم لم يعد يعمل).", true);
+  });
   $("onecard").onclick = () => printCards([(data.students || []).find(s => s.sid === sid)]);
   root.querySelectorAll("[data-openl]").forEach(b => b.onclick = () => { UI.openL = UI.openL === +b.dataset.openl ? null : +b.dataset.openl; render(); });
   if ($("copyu")) $("copyu").onclick = (e) => { const u = (data.students || []).find(s => s.sid === sid).username;
@@ -598,16 +712,28 @@ async function showCert(s, n, level) {
 /* ---------------- المعلمون (للمدير) ---------------- */
 function teachersTab() {
   if (!tdata) return `<div class="panel"><p class="muted">جارٍ التحميل...</p></div>`;
-  const T = tdata.teachers || [], G = tdata.groups || [];
+  const ALL = tdata.teachers || [], G = tdata.groups || [];
+  const waiting = ALL.filter(t => /^بانتظار/.test(t.status || "")), T = ALL.filter(t => !/^بانتظار/.test(t.status || ""));
   const ed = UI.editT; // null = إضافة، أو كائن المعلم
   const cur = ed ? T.find(t => t.user === ed) : null;
-  let h = `<form class="panel stack" id="tform" autocomplete="off">
+  let h = waiting.map(t => `<div class="panel pending"><h2>🆕 طلب معلم جديد: ${esc(t.name)}</h2>
+    <p class="muted">البريد: <bdi dir="ltr">${esc(t.email)}</bdi> · اسم المستخدم: <bdi dir="ltr">${esc(t.user)}</bdi> (أكّد بريده)</p>
+    <div class="field"><label>أسند إليه حلقاته ثم اقبله</label>
+      <div class="checks">${G.length ? G.map(g => `<label><input type="checkbox" name="ap-${esc(t.user)}" value="${esc(g)}"> ${esc(g)}</label>`).join("") : `<span class="muted">لا توجد حلقات بعد.</span>`}</div></div>
+    <div class="actions" style="margin:0"><button class="btn small" data-approve="${esc(t.user)}">✅ قبول</button>
+      <button class="btn ghost small" data-reject="${esc(t.user)}" style="color:var(--red)">❌ رفض</button><span class="msg" id="apmsg-${esc(t.user)}"></span></div>
+    <p class="muted" style="margin:0">يصله بريد بالقبول أو الرفض.</p></div>`).join("");
+  h += `<form class="panel stack" id="tform" autocomplete="off">
     <h2>${cur ? "تعديل: " + esc(cur.name) : "إضافة معلم"}</h2>
     <div class="row r2">
       <div class="field"><label for="tn">اسم المعلم</label><input id="tn" maxlength="60" value="${esc(cur ? cur.name : "")}" placeholder="مثال: الأستاذ أحمد" required></div>
       <div class="field"><label for="tu">اسم المستخدم (للدخول)</label><input id="tu" maxlength="40" dir="ltr" value="${esc(cur ? cur.user : "")}" placeholder="ahmad" required autocomplete="off"></div>
     </div>
-    <div class="field"><label for="tp">كلمة المرور</label><input id="tp" type="text" dir="ltr" maxlength="60" autocomplete="new-password" placeholder="${cur ? "اتركها فارغة لتبقى كما هي" : "4 أحرف على الأقل"}" ${cur ? "" : "required"}></div>
+    <div class="row r2">
+      <div class="field"><label for="tp">كلمة المرور</label><input id="tp" type="text" dir="ltr" maxlength="60" autocomplete="new-password" placeholder="${cur ? "اتركها فارغة لتبقى كما هي" : "4 أحرف على الأقل"}" ${cur ? "" : "required"}></div>
+      <div class="field"><label for="tem">البريد (اختياري: للتنبيهات واستعادة كلمة المرور)</label><input id="tem" type="email" dir="ltr" maxlength="120" value="${esc(cur ? cur.email || "" : "")}"></div>
+    </div>
+    <p class="muted" style="margin:0">كلمات المرور تُحفظ مشفّرة، فلا يستطيع أحد قراءتها من الجدول. إن نسيها المعلم ضع له كلمة جديدة من هنا، أو يستعيدها ببريده.</p>
     <div class="field"><label>حلقاته</label>
       <div class="checks">${G.length ? G.map(g => `<label><input type="checkbox" name="tg" value="${esc(g)}" ${cur && cur.groups.includes(g) ? "checked" : ""}> ${esc(g)}</label>`).join("") : `<span class="muted">لا توجد حلقات بعد.</span>`}</div>
       <input id="tnewg" maxlength="40" placeholder="أو أنشئ حلقة جديدة له: اكتب اسمها هنا">
@@ -617,10 +743,10 @@ function teachersTab() {
     <p class="msg" id="tmsg"></p>
   </form>
   <div class="panel"><h2>المعلمون (${T.length})</h2><div class="tablebox"><table>
-    <thead><tr><th>المعلم</th><th>اسم المستخدم</th><th>الحلقات</th><th></th></tr></thead>
+    <thead><tr><th>المعلم</th><th>اسم المستخدم والبريد</th><th>الحلقات</th><th></th></tr></thead>
     <tbody>${T.length ? T.map(t => `<tr>
       <td><b>${esc(t.name)}</b> ${t.admin ? `<span class="chip adm">مدير</span>` : ""}</td>
-      <td><bdi dir="ltr">${esc(t.user)}</bdi></td>
+      <td><bdi dir="ltr">${esc(t.user)}</bdi>${t.email ? `<br><small class="muted"><bdi dir="ltr">${esc(t.email)}</bdi></small>` : ""}</td>
       <td>${t.admin ? `<span class="muted">كل الحلقات</span>` : t.groups.map(g => `<span class="chip grp">${esc(g)}</span>`).join("") || `<span class="muted">—</span>`}</td>
       <td style="white-space:nowrap"><button class="btn ghost small" data-edit="${esc(t.user)}">✏️ تعديل</button>
         ${data.me.main ? `<button class="btn ghost small" data-del="${esc(t.user)}" style="color:var(--red)">🗑️</button>` : ""}</td></tr>
@@ -634,12 +760,22 @@ function bindTeachers() {
   $("tform").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
     const groups = [...root.querySelectorAll("input[name=tg]:checked")].map(x => x.value);
     const ng = $("tnewg").value.trim(); if (ng) groups.push(ng);
-    const j = await call("teacher.save", { orig: UI.editT || "", tUser: $("tu").value.trim(), name: $("tn").value.trim(), tPass: $("tp").value.trim(), groups, admin: $("tadm") ? $("tadm").checked : !!(UI.editT && (tdata.teachers.find(x => x.user === UI.editT) || {}).admin) });
+    const j = await call("teacher.save", { orig: UI.editT || "", tUser: $("tu").value.trim(), name: $("tn").value.trim(), tPass: $("tp").value.trim(), email: $("tem").value.trim(), groups, admin: $("tadm") ? $("tadm").checked : !!(UI.editT && (tdata.teachers.find(x => x.user === UI.editT) || {}).admin) });
     if (j.error) return flash("tmsg", errText(j.error));
     const was = UI.editT; UI.editT = null; await loadTeachers(); gdata = null; render();
     flash("tmsg", was ? "حُفظ التعديل ✓" : "أُضيف المعلم ✓ — أعطه اسم المستخدم وكلمة المرور ليدخل.", true);
   }); };
   if ($("tcancel")) $("tcancel").onclick = () => { UI.editT = null; render(); };
+  const decideT = (approve) => (b) => b.onclick = (e) => busy(e.currentTarget, async () => {
+    const u = approve ? b.dataset.approve : b.dataset.reject;
+    const groups = [...root.querySelectorAll(`input[name="ap-${CSS.escape(u)}"]:checked`)].map(x => x.value);
+    const j = await call("teacher.approve", { tUser: u, approve, groups });
+    if (j.error) return flash("apmsg-" + u, errText(j.error));
+    await loadTeachers(); gdata = null; render();
+    flash("tmsg", approve ? "قُبل المعلم ✓ ووصله بريد بذلك." : "رُفض الطلب، ووصله بريد بذلك.", true);
+  });
+  root.querySelectorAll("[data-approve]").forEach(decideT(true));
+  root.querySelectorAll("[data-reject]").forEach(decideT(false));
   root.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => { UI.editT = b.dataset.edit; UI.confirm = null; render(); window.scrollTo({ top: 0, behavior: "smooth" }); });
   root.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { UI.confirm = { kind: "tdel", user: b.dataset.del }; render(); });
   root.querySelectorAll("[data-cancel]").forEach(b => b.onclick = () => { UI.confirm = null; render(); });
@@ -760,7 +896,7 @@ function importPanel(groupOpts) {
       ${list.length > 300 ? `<p class="err">الحد 300 طالب في المرة الواحدة. قسّم الملف.</p>` : ""}` : ""}
     ${res ? `<div class="stack"><p class="ok">سُجّل ${res.added} طالب ✓</p><div class="tablebox"><table><thead><tr><th>الاسم</th><th>الحلقة</th><th>اسم المستخدم</th></tr></thead><tbody>
       ${res.results.map(r => `<tr><td>${esc(r.name)}</td><td>${r.error ? "" : esc(r.group || "—")}</td><td>${r.error ? `<span class="chip bad">${esc(errText(r.error))}</span>`
-        : `<b class="code" dir="auto">${esc(r.username)}</b>${r.wanted && r.wanted !== r.username ? ` <span class="muted">(كان «${esc(r.wanted)}» مأخوذاً)</span>` : ""}`}</td></tr>`).join("")}</tbody></table></div>
+        : `<b class="code" dir="auto">${esc(r.username)}</b>${r.pin ? ` · الرمز <b class="code" dir="ltr">${esc(r.pin)}</b>` : ""}${r.wanted && r.wanted !== r.username ? ` <span class="muted">(كان «${esc(r.wanted)}» مأخوذاً)</span>` : ""}`}</td></tr>`).join("")}</tbody></table></div>
       <div class="actions" style="margin:0"><button class="btn" id="impcards">🪪 طباعة بطاقات دخولهم</button><button class="btn ghost" id="impnew">استيراد قائمة أخرى</button></div></div>` : ""}
     <p class="msg" id="impmsg"></p></div>`;
 }
@@ -992,8 +1128,9 @@ function printCards(list) {
     const url = site + "#u=" + encodeURIComponent(s.username);
     return `<div class="card"><div class="head"><img src="${new URL("icons/wordmark-light.svg", location.href).href}" alt=""><span>بطاقة دخول</span></div>
       <div class="body"><div class="qr">${qrSvg(url)}</div><div class="info"><b>${esc(s.name)}</b>${s.group ? `<small>${esc(s.group)}</small>` : ""}
-        <span class="lbl">اسم المستخدم</span><span class="user" dir="auto">${esc(s.username)}</span></div></div>
-      <p class="how">امسح الرمز بكاميرا الجوال، أو افتح الموقع واكتب اسم المستخدم.</p></div>`;
+        <span class="lbl">اسم المستخدم</span><span class="user" dir="auto">${esc(s.username)}</span>
+        ${s.pin ? `<span class="lbl">الرمز</span><span class="user pin" dir="ltr">${esc(s.pin)}</span>` : ""}</div></div>
+      <p class="how">امسح رمز QR بكاميرا الجوال، أو افتح الموقع واكتب اسم المستخدم${s.pin ? "، ثم الرمز" : ""}.</p></div>`;
   }).join("");
   const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>بطاقات الدخول</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;700&display=swap">
@@ -1003,7 +1140,7 @@ function printCards(list) {
   .head{display:flex;justify-content:space-between;align-items:center}.head img{height:8mm}.head span{font-size:9pt;color:#565a86;font-weight:700}
   .body{display:flex;gap:4mm;align-items:center;flex:1}.qr{width:34mm;height:34mm;flex:none}.qr svg{width:100%;height:100%}
   .info{display:flex;flex-direction:column;min-width:0}.info b{font-size:14pt;line-height:1.3}.info small{color:#565a86;font-size:9pt}
-  .lbl{font-size:8pt;color:#565a86;margin-top:2mm}.user{font-size:18pt;font-weight:700;color:#2a5fd0;letter-spacing:1px;overflow-wrap:anywhere}
+  .lbl{font-size:8pt;color:#565a86;margin-top:2mm}.pin{letter-spacing:4px;color:#1b1d45}.user{font-size:18pt;font-weight:700;color:#2a5fd0;letter-spacing:1px;overflow-wrap:anywhere}
   .how{margin:0;font-size:8pt;color:#565a86}</style></head><body><div class="grid">${cards}</div></body></html>`;
   const f = document.createElement("iframe");
   f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";

@@ -541,6 +541,16 @@ canvas.r3d { display: block; }
 .kid .kn { font-weight: 800; overflow-wrap: anywhere; }
 .kid small { color: var(--ink-soft); font-size: .8rem; }
 .newkid { background: var(--card); border-radius: var(--r); padding: 18px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 5px 0 #d5d7ee; }
+/* لوحة رمز الطالب: نقاط تمتلئ، وأزرار أرقام كبيرة للأصابع الصغيرة */
+.pinpad { align-items: center; text-align: center; }
+.pindots { display: flex; gap: 14px; justify-content: center; margin: 6px 0; direction: ltr; }
+.pindots span { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--green); background: transparent; transition: background .15s, transform .15s; }
+.pindots span.on { background: var(--gold); border-color: #d9a800; transform: scale(1.1); }
+.keys { display: grid; grid-template-columns: repeat(3, 76px); gap: 12px; justify-content: center; direction: ltr; margin-top: 4px; }
+.key { width: 76px; height: 64px; border-radius: 18px; font: inherit; font-family: var(--f-title); font-size: 2rem; color: var(--green); border: 0; cursor: pointer;
+  background: linear-gradient(180deg, #fff, #eef0fb); box-shadow: 0 5px 0 #cfd2ec, 0 10px 14px -8px #23266b66; }
+.key:active { transform: translateY(4px) scale(.97); box-shadow: 0 1px 0 #cfd2ec; }
+.key.ghost { background: transparent; box-shadow: none; color: var(--ink-soft); font-size: 1.6rem; }
 .newkid label { font-weight: 700; }
 .newkid label small { color: var(--ink-soft); font-weight: 500; }
 .newkid input {
@@ -1416,7 +1426,16 @@ function Login() {
       ${unsent(rm.id) ? `<p class="formerr">⚠️ بعض تقدّمه لم يُرسل إلى المعلم بعد. ${navigator.onLine ? "انتظر لحظة ثم حاول." : "اتصل بالإنترنت أولاً حتى لا يضيع."}</p>` : ""}
       <div class="confirmrow"><button class="go small danger" id="doremove" ${unsent(rm.id) ? "disabled" : ""}>نعم، أزله</button><button class="go small ghost" id="noremove">إلغاء</button></div></div>`;
   }
-  html += `</div><div class="lmain"><form class="newkid" id="byuser" autocomplete="off">
+  // الخطوة الثانية: رمز الطالب (4 أرقام) بلوحة أرقام كبيرة
+  if (screen.pinFor) html += `</div><div class="lmain"><div class="newkid pinpad" id="pinpad">
+      <h2 class="formhead">🔒 اكتب رمزك السري</h2>
+      <p class="note">اسم المستخدم: <b dir="auto">${esc(screen.pinFor)}</b> · الرمز 4 أرقام، تجده في بطاقة الدخول.</p>
+      <div class="pindots" aria-live="polite" aria-label="الأرقام المكتوبة">${[0, 1, 2, 3].map(i => `<span class="${(screen.pin || "").length > i ? "on" : ""}"></span>`).join("")}</div>
+      <p class="formerr" id="pinerr" ${screen.pinErr ? "" : "hidden"}>${esc(screen.pinErr || "")}</p>
+      <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" class="key" data-key="${n}">${n}</button>`).join("")}
+        <button type="button" class="key ghost" id="pinback" aria-label="رجوع">←</button><button type="button" class="key" data-key="0">0</button><button type="button" class="key ghost" data-key="del" aria-label="مسح رقم">⌫</button></div>
+    </div>`;
+  else html += `</div><div class="lmain"><form class="newkid" id="byuser" autocomplete="off">
       <h2 class="formhead">🔑 الدخول باسم المستخدم</h2>
       <label for="suser">اسم المستخدم</label>
       <input id="suser" maxlength="24" placeholder="مثال: يوسف2" autocapitalize="off" spellcheck="false" value="${esc(screen.prefill || "")}">
@@ -1427,6 +1446,7 @@ function Login() {
     </form>`;
   html += `<p class="note">ليس عندك اسم مستخدم؟ يسجّلك معلم الحلقة أو المدير، ثم يعطيك بطاقة الدخول.</p>
     ${teacherSession() ? `<a class="go small ghost backbtn" href="teacher.html">↩ العودة إلى سجل المعلم</a>` : `<button class="linkbtn" id="tlogin">👩‍🏫 دخول المعلم</button>`}
+    <a class="linkbtn" href="parent.html">👨‍👩‍👧 صفحة أولياء الأمور</a>
     <a class="linkbtn" href="about.html">${ic("info")} تعرّف على رحلة الحروف</a></div></div>` + credit();
   $app.innerHTML = html;
   const tl = document.getElementById("tlogin"); if (tl) tl.onclick = () => go("tlogin");
@@ -1435,6 +1455,25 @@ function Login() {
   if (nr) nr.onclick = () => { screen.remove = null; render(); };
   if (dr) dr.onclick = () => { const k = DB.students[screen.remove]; screen.remove = null; if (k) { if (P && P.id === k.id) P = null; removeLocal(k.id); toast("أُزيل من هذا الجهاز ✓"); } render(); };
 
+  if (screen.pinFor) {
+    const pad = (k) => {
+      if (k === "del") screen.pin = (screen.pin || "").slice(0, -1);
+      else if ((screen.pin || "").length < 4) { screen.pin = (screen.pin || "") + k; sfx("tap"); }
+      screen.pinErr = ""; render();
+      if ((screen.pin || "").length === 4) checkPin();
+    };
+    const checkPin = async () => {
+      try {
+        const j = await postApi({ action: "student.login", u: screen.pinFor, pin: screen.pin }); // POST حتى لا يظهر الرمز في الروابط
+        if (!j.student) { screen.pin = ""; screen.pinErr = j.error === "wrong_pin" ? "الرمز غير صحيح، حاول مرة أخرى." : j.error === "rate_limited" ? "محاولات كثيرة. انتظر بضع دقائق ثم حاول." : "تعذّر الدخول. حاول مرة أخرى."; sfx("bad"); return render(); }
+        enterStudent(j.student, screen.keep);
+      } catch (x) { screen.pin = ""; screen.pinErr = "تعذّر الاتصال بالسجل. حاول بعد قليل."; render(); }
+    };
+    $app.querySelectorAll("[data-key]").forEach(b => b.onclick = () => pad(b.dataset.key));
+    document.getElementById("pinback").onclick = () => { screen.prefill = screen.pinFor; screen.pinFor = null; screen.pin = ""; screen.pinErr = ""; render(); };
+    document.onkeydown = (e) => { if (screen.name !== "login" || !screen.pinFor) return; if (/^[0-9٠-٩]$/.test(e.key)) pad(String("٠١٢٣٤٥٦٧٨٩".indexOf(e.key) >= 0 ? "٠١٢٣٤٥٦٧٨٩".indexOf(e.key) : e.key)); else if (e.key === "Backspace") pad("del"); };
+    return;
+  }
   {
     const inp = document.getElementById("suser"), err = document.getElementById("usererr");
     // من بطاقة الدخول (QR): الاسم مكتوب، والطالب يضغط «دخول» بعد أن يقرّر حفظ اسمه أو لا
@@ -1453,16 +1492,22 @@ function Login() {
       showErr("⏳ جارٍ البحث...");
       try {
         const j = await api(isCode(code) ? { action: "student", code } : { action: "student", u: raw });
+        if (j.error === "pin_required") { screen.pinFor = raw; screen.keep = keep; screen.pin = ""; screen.pinErr = ""; return render(); }
         if (!j.student) return showErr(j.error === "deleted" ? "هذا الطالب حُذف من السجل." : j.error === "rate_limited" ? "محاولات كثيرة في وقت قصير. انتظر بضع دقائق ثم حاول."
           : j.error === "server_error" ? "حدث خطأ في السجل. حاول بعد قليل." : "لم نجد طالباً بهذا الاسم. تأكد من الكتابة (مع الرقم إن وُجد).");
-        const st = { id: String(j.student.sid), name: "", group: "", username: "", l1: blankL1(), seen: Date.now(), temp: !keep };
-        applyServer(st, j.student);
-        DB.students[st.id] = st; DB.current = st.id; setSession(st.id); P = st; TEACHER = null; save();
-        report("دخول من جهاز جديد");
-        go("home");
+        enterStudent(j.student, keep);
       } catch (x) { showErr("تعذّر الاتصال بالسجل. حاول بعد قليل."); }
     };
   }
+}
+// دخول طالب من السجل (بعد اسم المستخدم، والرمز إن كان له رمز)
+function enterStudent(s, keep) {
+  const st = { id: String(s.sid), name: "", group: "", username: "", l1: blankL1(), seen: Date.now(), temp: !keep };
+  applyServer(st, s);
+  DB.students[st.id] = st; DB.current = st.id; setSession(st.id); P = st; TEACHER = null; save();
+  screen.pinFor = null; screen.pin = "";
+  report("دخول من جهاز جديد");
+  go("home");
 }
 function refreshGroupField() {
   const box = document.getElementById("groupbox"); if (!box) return;
