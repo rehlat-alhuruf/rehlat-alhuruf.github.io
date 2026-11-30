@@ -348,3 +348,183 @@ html[data-page="parent"] .hero h1 mark, html[data-page="privacy"] .hero h1 mark 
 @media (min-width: 900px) {
   html[data-page="parent"] .wrap:not(:has(.kid ~ .kid)) > .kid { grid-column: 1 / -1; }
 }
+
+/* =====================================================================
+   تطبيق الطالب — «الجزر بطابع الكرّاسة» (اختيار صاحب المشروع)
+   ===================================================================== */
+/* خط الهامش الأحمر على يمين الصفحة، كدفتر التمارين */
+html[data-page="index"] body::after {
+  content: ""; position: fixed; top: 0; bottom: 0; right: max(6px, env(safe-area-inset-right, 0px)); width: 2px;
+  background: rgba(200, 35, 58, .22); pointer-events: none; z-index: 0;
+}
+html[data-page="index"] #app { position: relative; z-index: 1; }
+/* داخل الدرس: الورق نفسه بدل السماء الدافئة (الجزيرة تحت البطاقة باقية) */
+html[data-page="index"] body.scene {
+  background-color: #fbfbfe;
+  background-image: radial-gradient(rgba(29, 32, 99, .085) 1.2px, transparent 1.4px);
+  background-size: 20px 20px;
+}
+html[data-page="index"] body.scene::before { opacity: .35; }
+
+/* التحية وبطاقة «تكمل اليوم» */
+html[data-page="index"] .greet { display: flex; flex-direction: column; gap: 2px; padding-inline: 4px; }
+html[data-page="index"] .greet small { color: var(--muted); font-size: .9rem; }
+html[data-page="index"] .greet h1 { margin: 0; font-family: var(--f-title); font-weight: 400; font-size: clamp(2rem, 8vw, 2.5rem); line-height: 1.15; color: var(--text); }
+html[data-page="index"] .today {
+  background-color: var(--ink-navy); color: #f7f7fc; border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 12px;
+  background-image: radial-gradient(rgba(255, 255, 255, .08) 1.2px, transparent 1.4px); background-size: 18px 18px;
+  box-shadow: 0 6px 0 var(--ink-deep);
+}
+html[data-page="index"] .today .trow { display: flex; align-items: center; gap: 12px; }
+html[data-page="index"] .today .tglyph {
+  width: 60px; height: 60px; flex: none; border-radius: 16px; background: #f7f7fc; color: var(--ink-navy);
+  display: grid; place-items: center; font-family: var(--f-letter); font-weight: 700; font-size: 2rem; line-height: 1; transform: rotate(-4deg);
+}
+html[data-page="index"] .today .ttx { display: flex; flex-direction: column; min-width: 0; }
+html[data-page="index"] .today .ttx small { color: #c9cbef; font-size: .85rem; }
+html[data-page="index"] .today .ttx b { font-size: 1.1rem; line-height: 1.4; }
+html[data-page="index"] .today .tgo { width: 100%; justify-content: center; font-size: 1.15rem; }
+
+/* الخريطة */
+html[data-page="index"] .mapcol { background: transparent; box-shadow: none; padding: 0; }
+html[data-page="index"] .maph { margin: 4px 4px 0; display: flex; justify-content: space-between; align-items: baseline; font-size: 1.15rem; }
+html[data-page="index"] .maph small { color: var(--muted); font-size: .85rem; font-weight: 500; }
+html[data-page="index"] .trail.sky { border-radius: 24px; border: 1.5px solid var(--line); box-shadow: 0 10px 26px -18px rgba(29, 32, 99, .45); }
+html[data-page="index"] .trail.sky .hopline { stroke: #c9cce6; stroke-width: 6; stroke-dasharray: 0 14; }
+html[data-page="index"] .trail.sky .hopline.done { stroke: #e06a00; }
+/* المحطات: نيلي للمنجز مع ✓ أصفر، أصفر متوهّج للحالي، منقّط للمقفل */
+html[data-page="index"] .trail .node { background: #fff; color: #8a8db8; border: 2.5px dashed #a9add6; box-shadow: none; font-family: var(--f-title); font-weight: 400; font-size: 1.9rem; }
+html[data-page="index"] .trail .node.done { background: var(--ink-navy); color: #fff; border: 0; box-shadow: 0 5px 0 var(--ink-deep), 0 0 0 4px #fff; }
+html[data-page="index"] .trail .node.open { background: var(--hl); color: var(--text); border: 0; box-shadow: 0 5px 0 var(--hl-deep), 0 0 0 6px #fff, 0 0 0 12px rgba(255, 210, 63, .45); }
+html[data-page="index"] .trail .node::before { display: none; }
+html[data-page="index"] .tstop .badge-ok { background: var(--hl); color: var(--text); box-shadow: 0 0 0 3px #fff; }
+html[data-page="index"] .trail .tnode { border-radius: 50%; }
+html[data-page="index"] .trail.sky .tlabel { background: #fff; border: 1.5px solid var(--line); border-radius: 14px; box-shadow: 0 2px 0 var(--line); }
+html[data-page="index"] .trail.sky .tstop.cur .tlabel { border-color: var(--hl); box-shadow: 0 2px 0 var(--hl-deep); }
+html[data-page="index"] .here { background: var(--text); color: #fff; }
+
+/* الشريط السفلي */
+html[data-page="index"] .bottomnav {
+  position: fixed; z-index: 25; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
+  bottom: max(12px, env(safe-area-inset-bottom, 0px)); max-width: 520px; margin-inline: auto;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 6px;
+  background: rgba(255, 255, 255, .94); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1.5px solid var(--line); border-radius: 22px; box-shadow: 0 12px 28px -14px rgba(29, 32, 99, .55);
+}
+html[data-page="index"] .bn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 2px; border-radius: 16px; border: 0; background: none; color: var(--muted); font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+html[data-page="index"] .bn .ic { width: 24px; height: 24px; }
+html[data-page="index"] .bn.on { background: var(--hl-soft); color: var(--text); box-shadow: inset 0 -3px 0 var(--hl); }
+html[data-page="index"] .bn:active { transform: scale(.96); }
+html[data-page="index"] #app:has(.bottomnav) { padding-bottom: 96px; }
+html[data-page="index"] .hwcard, html[data-page="index"] #mapcol { scroll-margin-top: 12px; }
+html[data-page="index"] .hl-in {
+  background: linear-gradient(100deg, transparent .2em, var(--hl) .2em, var(--hl) calc(100% - .15em), transparent calc(100% - .15em)) no-repeat 0 88% / 100% .42em;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; padding-inline: .12em;
+}
+
+/* =====================================================================
+   سجل المعلم — الاتجاه «ب»: شريط نيلي علوي، تبويبات حبوب، والطلاب بطاقات
+   ===================================================================== */
+html[data-page="teacher"] body {
+  background:
+    radial-gradient(rgba(255, 255, 255, .07) 1.2px, transparent 1.4px) top / 18px 18px repeat-x,
+    linear-gradient(var(--ink-navy), var(--ink-navy)) top / 100% 250px no-repeat,
+    radial-gradient(rgba(29, 32, 99, .075) 1.1px, transparent 1.3px) 0 0 / 22px 22px,
+    var(--paper);
+}
+html[data-page="teacher"] body { background-size: 18px 18px, 100% 250px, 22px 22px, auto; background-repeat: repeat-x, no-repeat, repeat, repeat; }
+html[data-page="teacher"] header {
+  position: static; background: transparent; border: 0; box-shadow: none; padding: 6px 0 0; color: #f7f7fc;
+}
+html[data-page="teacher"] header h1 { color: #fff; font-size: 2.1rem; }
+html[data-page="teacher"] header .who, html[data-page="teacher"] header .who .muted { color: #c9cbef; }
+html[data-page="teacher"] header .who b { color: #fff; }
+html[data-page="teacher"] header .btn.ghost { background: rgba(255, 255, 255, .1); border: 1.5px solid rgba(255, 255, 255, .28); color: #fff; }
+html[data-page="teacher"] header .btn.ghost:hover { background: rgba(255, 255, 255, .18); border-color: #fff; }
+html[data-page="teacher"] header .chip.grp, html[data-page="teacher"] header .chip.adm { background: var(--hl); color: var(--text); }
+html[data-page="teacher"] .tabs { background: rgba(255, 255, 255, .1); border: 0; border-radius: 999px; padding: 5px; width: fit-content; max-width: 100%; }
+html[data-page="teacher"] .tab { color: #e7e8fb; border-radius: 999px; padding: 8px 16px; }
+html[data-page="teacher"] .tab:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+html[data-page="teacher"] .tab.on { background: var(--hl); color: var(--text); box-shadow: none; }
+html[data-page="teacher"] .warnbar, html[data-page="teacher"] .offbar { box-shadow: var(--shadow-2); }
+html[data-page="teacher"] .panel { border: 0; box-shadow: 0 5px 0 #d8dbef, 0 14px 30px -22px rgba(29, 32, 99, .5); border-radius: 24px; }
+html[data-page="teacher"] .tile { border: 0; box-shadow: 0 5px 0 #d8dbef; border-radius: 22px; }
+html[data-page="teacher"] .tile.care { background: var(--hl-soft); box-shadow: 0 5px 0 #ecd27c, inset 0 0 0 2px var(--hl); }
+
+/* الطلاب بطاقات في كل الأحجام (الجدول نفسه، بالأعمدة نفسها) */
+html[data-page="teacher"] .tablebox:has(table.students) { border: 0; background: transparent; overflow: visible; }
+html[data-page="teacher"] table.students { min-width: 0; display: block; }
+html[data-page="teacher"] table.students thead { display: block; margin-bottom: 8px; }
+html[data-page="teacher"] table.students thead tr { display: flex; }
+html[data-page="teacher"] table.students thead th { background: none; position: static; padding: 0 6px; }
+html[data-page="teacher"] table.students thead th:not(:first-child) { display: none; }
+html[data-page="teacher"] table.students tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+html[data-page="teacher"] table.students tbody tr {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; padding: 14px; border-radius: 20px;
+  background: var(--surface); box-shadow: 0 4px 0 #d8dbef; border: 1.5px solid var(--line);
+}
+html[data-page="teacher"] table.students tbody tr.click:hover { border-color: var(--ink-navy); background: var(--surface); }
+html[data-page="teacher"] table.students tbody tr.sel { border: 2px solid var(--hl); background: var(--hl-soft); box-shadow: 0 4px 0 #ecd27c; }
+html[data-page="teacher"] table.students td { border: 0 !important; padding: 0; min-width: 0; }
+html[data-page="teacher"] table.students td:first-child { grid-column: 1 / -1; font-size: 1.05rem; }
+html[data-page="teacher"] table.students td:nth-child(2) { grid-column: span 2; font-size: .85rem; color: var(--muted); }
+html[data-page="teacher"] table.students td:last-child { grid-column: span 2; text-align: end; font-size: .85rem; }
+html[data-page="teacher"] table.students td:nth-child(3) { grid-column: 1 / -1; order: 1; font-size: .9rem; }
+html[data-page="teacher"] table.students td:last-child { order: 0; }
+html[data-page="teacher"] table.students td.num { order: 2; }
+html[data-page="teacher"] table.students td[data-l]::before { content: none; }
+html[data-page="teacher"] table.students td.num .ls {
+  display: grid; place-items: center; width: 100%; min-width: 0; padding: 6px 0; border-radius: 10px; font-size: .78rem;
+  background: var(--sunken); color: #8a8db8;
+}
+html[data-page="teacher"] table.students td.num .ls.pass { background: var(--ink-navy); color: #fff; }
+html[data-page="teacher"] table.students td.num .ls.prog { background: var(--hl); color: var(--text); }
+html[data-page="teacher"] table.students tbody tr > td[colspan] { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  html[data-page="teacher"] body { background-size: 18px 18px, 100% 300px, 22px 22px, auto; }
+  html[data-page="teacher"] header h1 { font-size: 1.6rem; }
+  html[data-page="teacher"] table.students tbody { grid-template-columns: 1fr; }
+}
+
+/* =====================================================================
+   وليّ الأمر والتقرير — بأسلوب السجل «ب»: الترحيب جزء من الشريط النيلي
+   ===================================================================== */
+html[data-page="parent"] body, html[data-page="report"] body {
+  background:
+    radial-gradient(rgba(255, 255, 255, .07) 1.2px, transparent 1.4px) top / 18px 18px repeat-x,
+    linear-gradient(var(--ink-navy), var(--ink-navy)) top / 100% 270px no-repeat,
+    radial-gradient(rgba(29, 32, 99, .075) 1.1px, transparent 1.3px) 0 0 / 22px 22px,
+    var(--paper);
+  background-size: 18px 18px, 100% 270px, 22px 22px, auto; background-repeat: repeat-x, no-repeat, repeat, repeat;
+}
+html[data-page="parent"] .top, html[data-page="report"] .top { background: transparent; border: 0; box-shadow: none; padding: 4px 0; }
+html[data-page="parent"] .top img, html[data-page="report"] .top img { filter: brightness(0) invert(1); }
+html[data-page="parent"] .top span, html[data-page="report"] .top span { background: var(--hl); color: var(--text); }
+html[data-page="parent"] .hero, html[data-page="report"] .hero { background: transparent; box-shadow: none; padding: 6px 0 18px; }
+html[data-page="parent"] .hero h1, html[data-page="report"] .hero h1 { font-size: clamp(2rem, 6vw, 2.8rem); }
+html[data-page="parent"] .hero .btn.ghost { background: rgba(255, 255, 255, .1); color: #fff; border-color: rgba(255, 255, 255, .3); }
+html[data-page="parent"] .card, html[data-page="report"] .card, html[data-page="report"] .tile {
+  border: 0; box-shadow: 0 5px 0 #d8dbef, 0 14px 30px -22px rgba(29, 32, 99, .5); border-radius: 24px;
+}
+html[data-page="parent"] form.card { box-shadow: 0 5px 0 #d8dbef, 0 24px 40px -24px rgba(18, 20, 74, .6); }
+html[data-page="parent"] .kid::before { height: 0; }
+html[data-page="parent"] .kid { box-shadow: 0 5px 0 #d8dbef, inset 0 0 0 2px var(--hl); }
+
+/* رقم الدرس فوق حالة كل درس في بطاقة الطالب */
+html[data-page="teacher"] table.students td.num { display: flex; flex-direction: column; gap: 2px; align-items: stretch; text-align: center; }
+html[data-page="teacher"] table.students td.num::before { font-size: .72rem; color: var(--muted); font-weight: 700; }
+html[data-page="teacher"] table.students td.num:nth-child(4)::before { content: "د١"; }
+html[data-page="teacher"] table.students td.num:nth-child(5)::before { content: "د٢"; }
+html[data-page="teacher"] table.students td.num:nth-child(6)::before { content: "د٣"; }
+html[data-page="teacher"] table.students td.num:nth-child(7)::before { content: "د٤"; }
+html[data-page="teacher"] table.students td.num:nth-child(8)::before { content: "د٥"; }
+html[data-page="teacher"] table.students td.num:nth-child(9)::before { content: "د٦"; }
+html[data-page="teacher"] table.students td.num:nth-child(10)::before { content: "د٧"; }
+html[data-page="teacher"] table.students td.num:nth-child(11)::before { content: "د٨"; }
+html[data-page="teacher"] table.students td.num:nth-child(12)::before { content: "د٩"; }
+html[data-page="teacher"] table.students td.num:nth-child(13)::before { content: "د١٠"; }
+html[data-page="teacher"] table.students td.num:nth-child(14)::before { content: "د١١"; }
+html[data-page="teacher"] table.students td.num:nth-child(15)::before { content: "د١٢"; }
+html[data-page="teacher"] table.students td.num:nth-child(16)::before { content: "د١٣"; }
+html[data-page="teacher"] table.students td.num:nth-child(17)::before { content: "د١٤"; }
+html[data-page="teacher"] table.students td.num:nth-child(18)::before { content: "د١٥"; }

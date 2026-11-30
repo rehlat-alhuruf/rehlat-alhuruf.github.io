@@ -1637,24 +1637,25 @@ function drawSky(tr, pts, cur, W) {
   const H = tr.clientHeight, inside = tr.classList.contains("inside");
   const states = (tr.dataset.states || "").split(","), zones = (tr.dataset.zones || "").split(",").map(Number);
   const k = Math.min(1.15, Math.max(.8, W / 420));
-  const cloud = (x, y, sc, cls) => `<g class="${cls}">${[[0, 0, 38], [30, -14, 30], [60, 0, 34], [30, 8, 40]].map(([dx, dy, r]) => `<ellipse cx="${x + dx * sc}" cy="${y + dy * sc}" rx="${r * sc}" ry="${r * sc * .62}" fill="#fff"/>`).join("")}</g>`;
+  const cloud = (x, y, sc, cls) => `<g class="${cls}">${[[0, 0, 38], [30, -14, 30], [60, 0, 34], [30, 8, 40]].map(([dx, dy, r]) => `<ellipse cx="${x + dx * sc}" cy="${y + dy * sc}" rx="${r * sc}" ry="${r * sc * .62}" fill="#fff" stroke="#23266b" stroke-opacity=".22" stroke-width="1.5"/>`).join("")}${[[0, 0, 36], [30, -14, 28], [60, 0, 32], [30, 8, 38]].map(([dx, dy, r]) => `<ellipse cx="${x + dx * sc}" cy="${y + dy * sc}" rx="${r * sc}" ry="${r * sc * .58}" fill="#fff"/>`).join("")}</g>`;
   const island = (x, y, sc, st, z, i) => {
     const [g1, g2, tree] = ZONE_GRASS[z % ZONE_GRASS.length], lock = st === "locked";
     const trees = [[-46, -9, 9], [48, -10, 8], [-34, -13, 7]].map(([tx, ty, r], j) => rnd(i * 7 + j) > .35 || j === 0 ? `<rect x="${tx - 2}" y="${ty - 3}" width="4" height="12" fill="#7d5c3f"/><circle cx="${tx}" cy="${ty - 9}" r="${r}" fill="${lock ? "#c9cbe0" : tree}"/>` : "").join("");
     return `<g transform="translate(${x},${y}) scale(${sc})" class="isl ${lock ? "locked" : ""}">
       <ellipse cx="6" cy="78" rx="44" ry="10" fill="#23266b" opacity=".08"/>
-      <path d="M-72,0 Q-62,40 -26,62 Q0,94 22,64 Q56,40 72,0 Z" fill="${lock ? "#c4b6a8" : "#9b7653"}"/>
+      <path d="M-72,0 Q-62,40 -26,62 Q0,94 22,64 Q56,40 72,0 Z" fill="${lock ? "#c4b6a8" : "#9b7653"}" stroke="#23266b" stroke-opacity="${lock ? ".25" : ".55"}" stroke-width="2.2" stroke-linejoin="round"/>
       <path d="M-30,60 L-12,98 L2,68 Z" fill="${lock ? "#b9ab9d" : "#8a6646"}"/>
       <path d="M10,66 L24,88 L30,58 Z" fill="${lock ? "#b9ab9d" : "#8a6646"}"/>
-      <ellipse cx="0" cy="0" rx="76" ry="21" fill="${lock ? "#d6d8ea" : g1}"/>
+      <ellipse cx="0" cy="0" rx="76" ry="21" fill="${lock ? "#d6d8ea" : g1}" stroke="#23266b" stroke-opacity="${lock ? ".25" : ".55"}" stroke-width="2.2"/>
       <ellipse cx="0" cy="-3" rx="68" ry="15" fill="${lock ? "#e3e5f1" : g2}"/>${trees}</g>`;
   };
-  let svg = `<defs><linearGradient id="skyg${inside ? "i" : ""}" x1="0" y1="0" x2="0" y2="1">${inside
-      ? `<stop offset="0" stop-color="#ffe3b8"/><stop offset=".45" stop-color="#fff1d8"/><stop offset="1" stop-color="#e6f3ff"/>`
-      : `<stop offset="0" stop-color="#c9d3ff"/><stop offset=".5" stop-color="#eef0ff"/><stop offset="1" stop-color="#fff4d6"/>`}</linearGradient>
+  // الكرّاسة: ورق بشبكة نقاط وخط هامش أحمر، والجزر مرسومة بحبر نيلي
+  const pid = "dots" + (inside ? "i" : "");
+  let svg = `<defs><pattern id="${pid}" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1.3" fill="#23266b" fill-opacity=".1"/></pattern>
     <filter id="sblur"><feGaussianBlur stdDeviation="3"/></filter></defs>
-    <rect width="${W}" height="${H}" fill="url(#skyg${inside ? "i" : ""})"/>
-    <circle cx="${W * .82}" cy="80" r="44" fill="#ffd23f" opacity=".5" filter="url(#sblur)"/>`;
+    <rect width="${W}" height="${H}" fill="#fbfbfe"/><rect width="${W}" height="${H}" fill="url(#${pid})"/>
+    <rect x="${W - 24}" y="0" width="2" height="${H}" fill="#c8233a" opacity=".28"/>
+    <circle cx="${W * .8}" cy="78" r="34" fill="#ffd23f" opacity=".85"/><circle cx="${W * .8}" cy="78" r="34" fill="none" stroke="#23266b" stroke-opacity=".35" stroke-width="2"/>`;
   // طبقة بعيدة: غيوم ضبابية وجزر صغيرة باهتة
   for (let i = 0; i < Math.ceil(H / 260); i++) {
     svg += `<g filter="url(#sblur)" opacity=".55">${cloud(rnd(i) * (W - 80), 160 + i * 260, .7 + rnd(i + 3) * .3, "cl far")}</g>`;
@@ -1707,8 +1708,21 @@ function Home() {
      <button class="icon-btn" id="signout" aria-label="${P.temp ? "خروج" : "تغيير الطالب"}" title="${P.temp ? "خروج" : "تغيير الطالب"}">${P.temp ? ic("exit") : ic("user")}</button>`);
   html += teacherBanner() + offlineNote() + hint("home");
   html += `<div class="homegrid"><aside class="side">`;
-  html += `<div class="hero"><img class="mark" src="icons/rehla.svg" alt="" width="64" height="64"><p><b>أهلاً بك يا ${esc(P.name)}!</b><br>اتبع الطريق محطةً محطة حتى تقرأ القرآن.</p>
-    <div class="herobtns"><button class="hbtn" id="story">${ic("play")} قصة الرحلة</button><a class="hbtn" href="about.html">${ic("info")} عن الموقع</a></div></div>`;
+  // الكرّاسة: تحية بقلم التظليل، ثم بطاقة «تكمل اليوم» بالدرس الحالي
+  let curL = LESSONS.findIndex((_, i) => lessonOpen(i + 1) && !lessonPassed(i + 1));
+  if (curL < 0) curL = LESSONS.length;
+  const day = new Date().toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long" });
+  html += `<div class="greet"><small>${esc(day)}</small><h1><span class="hl-in">أهلاً يا ${esc(firstWord(P.name) || P.name)}</span></h1></div>`;
+  {
+    const n = curL + 1, ready = n <= AVAILABLE, GLYPH = { 1: "ا", 2: "ط", 3: "لا", 4: "بَ" };
+    if (n <= LESSONS.length) {
+      const st = ready ? stepsOf(n) : [], done = st.filter(s => stepDone(s, n)).length;
+      html += `<div class="today"><div class="trow"><span class="tglyph">${GLYPH[n] || n}</span>
+        <span class="ttx"><small>${done ? "تكمل اليوم" : "درسك التالي"}</small><b>الدرس ${ORDINALS[n - 1]}: ${LESSONS[n - 1]}</b>
+        <small>${ready ? done + " من " + st.length + " خطوات" : "قيد الإعداد، يُفتح قريباً ✨"}</small></span></div>
+        ${ready ? `<button class="go gold tgo" data-lesson="${curL}">هيا نتمرّن</button>` : ""}</div>`;
+    } else html += `<div class="today"><div class="trow"><span class="tglyph">✓</span><span class="ttx"><b>أنهيت كل الدروس المتاحة!</b><small>أحسنت، انتظر الدرس القادم.</small></span></div></div>`;
+  }
   if (!TEACHER) html += `<div class="codecard ${screen.fresh ? "fresh" : ""}"><span>👤 اسم المستخدم</span><b>${esc(P.username)}</b>
     <small>${P.pending && CFG.backendUrl ? "⏳ سيُثبَّت عند الاتصال بالإنترنت، وقد يُضاف إليه رقم إن كان مستعملاً." :
       screen.renamed ? `«${esc(screen.renamed)}» مستعمل من طالب آخر، فصار اسم المستخدم «${esc(P.username)}». اكتبه واحفظه.` :
@@ -1723,9 +1737,7 @@ function Home() {
   const A = achieveStats();
   html += `<button class="achcard" data-go="achieve"><span class="achic">${ic("trophy")}</span><span class="tx"><b>إنجازاتي وشهاداتي</b>
     <small>${A.certs} ${A.certs === 1 ? "شهادة" : "شهادات"} · ${A.badges.filter(b => b.ok).length} من ${A.badges.length} وساماً · ${A.stars} نجمة</small></span><span class="goarrow">افتح ⬅</span></button>`;
-  html += `</aside><section class="mapcol" aria-label="خريطة الدروس">`;
-  let curL = LESSONS.findIndex((_, i) => lessonOpen(i + 1) && !lessonPassed(i + 1));
-  if (curL < 0) curL = LESSONS.length;
+  html += `</aside><section class="mapcol" id="mapcol" aria-label="خريطة الدروس"><h2 class="maph">خريطة الرحلة <small>${LESSONS.filter((_, i) => lessonPassed(i + 1)).length} من ${LESSONS.length} درساً</small></h2>`;
   html += trailHTML(LESSONS.map((name, i) => {
     const n = i + 1, open = lessonOpen(n), done = lessonPassed(n);
     const st = n <= AVAILABLE ? starsFor(LP(n).best) : 0;
@@ -1737,8 +1749,18 @@ function Home() {
         ${hwLeft.some(h => h.lesson === n) ? `<span class="hwflag">📝 واجب</span>` : ""}</button>`
     };
   }), curL, { sky: true, mood: "home" });
-  html += `</section></div><p class="note" id="ttsnote" ${usingTTS ? "" : "hidden"}>🔈 بعض التعليمات بصوت آلي مؤقت.</p>` + credit();
+  html += `</section></div><p class="note" id="ttsnote" ${usingTTS ? "" : "hidden"}>🔈 بعض التعليمات بصوت آلي مؤقت.</p>` + credit() + bottomNav("map", hws.length > 0);
   $app.innerHTML = html;
+}
+// الشريط السفلي (الكرّاسة): تنقّل بين شاشات موجودة فقط — الخريطة، الواجبات، إنجازاتي، القصة
+function bottomNav(on, hasHw) {
+  if (TEACHER) return "";
+  const item = (k, attrs, icon, label) => `<button class="bn ${on === k ? "on" : ""}" ${attrs} ${on === k ? 'aria-current="page"' : ""}>${ic(icon)}<span>${label}</span></button>`;
+  return `<nav class="bottomnav" aria-label="التنقل">
+    ${item("map", on === "map" ? 'data-scroll="mapcol"' : 'data-go="home"', "find", "الخريطة")}
+    ${hasHw ? item("hw", on === "map" ? 'data-scroll="hwcard"' : 'data-go="home"', "task", "واجباتي") : ""}
+    ${item("ach", 'data-go="achieve"', "trophy", "إنجازاتي")}
+    ${item("story", 'id="story"', "play", "القصة")}</nav>`;
 }
 
 function Lesson() {
@@ -2218,7 +2240,7 @@ function Achieve() {
     <span class="num">${l.n}</span><span class="tx"><b>${LESSONS[l.n - 1]}</b><span class="achbar"><i style="width:${Math.round(l.done / l.all * 100)}%"></i></span>
     <small>${l.done} من ${l.all} خطوات${l.best ? ` · أفضل نتيجة ${l.best}/10` : ""}</small></span>
     <span class="st-stars">${ic("star", l.stars >= 1 ? "" : "off")}${ic("star", l.stars >= 2 ? "" : "off")}${ic("star", l.stars >= 3 ? "" : "off")}</span></div>`).join("")}</div>`;
-  html += credit();
+  html += credit() + bottomNav("ach", hwList().length > 0);
   $app.innerHTML = html;
 }
 
@@ -2385,6 +2407,8 @@ $app.addEventListener("click", (e) => {
   }
   if (e.target.closest("#signout")) return signOut();
   if (e.target.closest("#story")) return showIntro();
+  const sc = e.target.closest("[data-scroll]");
+  if (sc) { const t = document.getElementById(sc.dataset.scroll) || $app.querySelector("." + sc.dataset.scroll); if (t) t.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); return; }
   if (e.target.closest("#birds")) { DB.birds = !birdsOn(); save(); if (DB.birds) { ac(); chirp(actx.currentTime + .05, 2800, 3, .05); } toast(DB.birds ? "🐦 أصوات الطيور تعمل" : "🔇 أُوقفت أصوات الطيور"); return render(); }
   if (e.target.closest("#keepme")) { P.temp = false; save(); toast("حُفظ اسمك على هذا الجهاز ✓"); return render(); }
   if (e.target.closest("#lang")) {
