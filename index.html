@@ -16,6 +16,7 @@
 <script src="intro.js"></script>
 <script src="icons.js"></script>
 <script src="badges.js"></script>
+<script src="fx.js"></script>
 <script src="three3d.js"></script>
 <script src="write.js"></script>
 <script src="voice.js"></script>
@@ -474,6 +475,25 @@ canvas.r3d { display: block; }
 .bdg .bart { display: block; height: 82px; margin-bottom: 2px; }
 .bdg .bart svg { display: block; overflow: visible; }
 .bdg.ok .bart svg { filter: drop-shadow(0 3px 4px #1d206333); }
+/* وسام جديد: يظهر بلمعة ونجوم صغيرة */
+.bdg.new { position: relative; overflow: hidden; border-color: var(--hl, #ffd23f) !important; box-shadow: 0 0 0 2px #ffd23f, 0 8px 20px -6px #e0ac0088 !important; }
+.bdg.new .bart { animation: bdgPop .9s cubic-bezier(.3,1.6,.5,1) both; }
+.bdg.new::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, #fff9 50%, transparent 65%); transform: translateX(-120%); animation: shine 1.6s .5s ease-in-out 2; pointer-events: none; }
+.bdg.new::before { content: "✦ ✧ ✦"; position: absolute; top: 4px; inset-inline: 0; color: #e0ac00; font-size: .75rem; letter-spacing: 18px; animation: twinkle 1.2s ease-in-out infinite alternate; }
+@keyframes bdgPop { from { transform: scale(.3) rotate(-25deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes shine { to { transform: translateX(120%); } }
+@keyframes twinkle { from { opacity: .3; } to { opacity: 1; } }
+/* بطاقة «تكمل اليوم»: إطار مضيء يدور حولها */
+@property --beam { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.today { position: relative; isolation: isolate; }
+.today::before { content: ""; position: absolute; inset: -2px; border-radius: 26px; padding: 2px; z-index: -1; pointer-events: none;
+  background: conic-gradient(from var(--beam), transparent 0 70%, #ffd23f 82%, #fff6c8 86%, transparent 92%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: beam 4s linear infinite; }
+@keyframes beam { to { --beam: 360deg; } }
+/* زر «هيا نتمرّن»: لمعة تمرّ عليه */
+.tgo { position: relative; overflow: hidden; }
+.tgo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, #ffffffcc 48%, transparent 62%); transform: translateX(-130%); animation: shine 2.6s 1s ease-in-out infinite; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .today::before, .tgo::after, .bdg.new::after, .bdg.new::before, .bdg.new .bart { animation: none; } }
 .lprog { display: flex; flex-direction: column; gap: 8px; }
 .lp { background: var(--card); border-radius: 18px; padding: 10px 12px; display: flex; gap: 12px; align-items: center; box-shadow: 0 4px 0 #d5d7ee; }
 .lp .num { width: 40px; height: 40px; border-radius: 50%; background: var(--locked); display: grid; place-items: center; font-weight: 800; flex: none; }
@@ -1409,6 +1429,7 @@ function render() {
   ({ login: Login, tlogin: TLogin, cert: Cert, home: Home, lesson: Lesson, stage: Stage, quiz: Quiz, balloons: Balloons, result: Result, achieve: Achieve })[screen.name]();
   drawTrails();
   mount3d();
+  if (window.FX) { if (screen.name === "achieve") { $app.querySelectorAll(".achstats b").forEach(FX.ticker); FX.bars($app); } if ($app.querySelector(".res3d")) setTimeout(FX.confetti, 350); }
   maybeIntro();
 }
 
@@ -2229,10 +2250,13 @@ function Achieve() {
     <div><b>${A.passed}<small>/${LESSONS.length}</small></b><span>درساً</span></div>
     <div><b>${A.certs}</b><span>${ic("medal")} شهادة</span></div></div>`;
   const got = A.badges.filter(b => b.ok).length;
+  // الأوسمة التي يراها الطالب هنا أول مرة تظهر بلمعة
+  DB.badgesLook = DB.badgesLook || {}; const looked = new Set(DB.badgesLook[P.id] || []), firstLook = !DB.badgesLook[P.id];
+  if (!TEACHER) { DB.badgesLook[P.id] = A.badges.filter(b => b.ok).map(b => b.t); save(); }
   html += `<h2 class="achh">الأوسمة <span class="cnt">${got} من ${A.badges.length}</span></h2>`;
   [...new Set(A.badges.map(b => b.g))].forEach(g => {
     const bs = A.badges.filter(b => b.g === g);
-    html += `<h3 class="bgrp">${g} <small>${bs.filter(b => b.ok).length}/${bs.length}</small>${bs.length > 3 ? `<span class="swipe">اسحب ←</span>` : ""}</h3><div class="badges">${bs.map((b, i) => `<div class="bdg ${b.ok ? "ok" : ""}" title="${b.d}">
+    html += `<h3 class="bgrp">${g} <small>${bs.filter(b => b.ok).length}/${bs.length}</small>${bs.length > 3 ? `<span class="swipe">اسحب ←</span>` : ""}</h3><div class="badges">${bs.map((b, i) => `<div class="bdg ${b.ok ? "ok" : ""}${b.ok && !TEACHER && !firstLook && !looked.has(b.t) ? " new" : ""}" title="${b.d}">
       <span class="bart">${Badges.svg({ art: b.art, arg: b.arg, tier: g === "البداية" || g === "الدروس" ? "gold" : Badges.tierOf(i, bs.length), locked: !b.ok, size: 76 })}</span><b>${b.t}</b><small>${b.d}</small>
       ${!b.ok && b.need > 1 && b.have ? `<span class="achbar mini"><i style="width:${Math.min(100, Math.round(b.have / b.need * 100))}%"></i></span>` : ""}</div>`).join("")}</div>`;
   });
@@ -2333,7 +2357,7 @@ function Result() {
     DB.badgesSeen = DB.badgesSeen || {};
     const got = achieveStats().badges.filter(b => b.ok).map(b => b.t), seen = DB.badgesSeen[P.id] || [];
     const fresh = got.filter(t => seen.indexOf(t) < 0);
-    if (fresh.length) { DB.badgesSeen[P.id] = got; save(); said.then(() => setTimeout(() => { if (screen !== me) return; sfx("badge"); setTimeout(() => cheer("badge"), 700); toast((fresh.length > 1 ? "🎖️ أوسمة جديدة: " : "🎖️ وسام جديد: ") + fresh.slice(0, 2).join("، ") + (fresh.length > 2 ? " وغيرها" : "") + " — تجدها في «إنجازاتي»"); }, 400)); }
+    if (fresh.length) { DB.badgesSeen[P.id] = got; save(); said.then(() => setTimeout(() => { if (screen !== me) return; sfx("badge"); window.FX && FX.confetti(); setTimeout(() => cheer("badge"), 700); toast((fresh.length > 1 ? "🎖️ أوسمة جديدة: " : "🎖️ وسام جديد: ") + fresh.slice(0, 2).join("، ") + (fresh.length > 2 ? " وغيرها" : "") + " — تجدها في «إنجازاتي»"); }, 400)); }
   }
 }
 
