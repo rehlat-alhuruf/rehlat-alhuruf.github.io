@@ -12,7 +12,7 @@
 const ADMIN_USERNAME = "admin";
 const ADMIN_PASSWORD = "غير-هذه-الكلمة";
 
-const VERSION = 13;
+const VERSION = 14;
 const STUDENTS = "الطلاب";
 const EVENTS = "سجل النشاط";
 const TEACHERS = "المعلمون";
@@ -231,9 +231,9 @@ function parents_() {
 function parentAuth_(d) {
   const login = String(d.login || "").trim().toLowerCase(), pw = String(d.pass || "");
   if (!login || !pw) return null;
-  if (overLimit_("login", login)) throw new Error("rate_limited");
+  if (locked_(login)) throw new Error("rate_limited");
   const p = parents_().find(x => x.email === login || x.user.toLowerCase() === login);
-  if (!p || !checkPw_(p.pass, pw)) return null;
+  if (!p || !checkPw_(p.pass, pw)) { noteFail_(login); return null; }
   return p;
 }
 const setParentKids_ = (p, kids) => parentsSheet_().getRange(p.row, 6).setNumberFormat("@").setValue(kids.join(","));
@@ -359,11 +359,11 @@ function publicCmd_(d) {
     case "student.login": {
       const u = String(d.u || "").trim();
       if (!u) return { error: "not_found" };
-      if (overLimit_("lookup", "") || overLimit_("pin", norm_(u))) return { error: "rate_limited" };
+      if (overLimit_("lookup", "") || pinLocked_(u)) return { error: "rate_limited" };
       const r = rowByUsername_(st, u);
       if (r < 0) return { error: "not_found" };
       const s = readStudent_(st, r);
-      if (s.pin && cleanPin_(d.pin) !== s.pin) return { error: cleanPin_(d.pin) ? "wrong_pin" : "pin_required" };
+      if (s.pin && cleanPin_(d.pin) !== s.pin) { if (cleanPin_(d.pin)) pinFail_(u); return { error: cleanPin_(d.pin) ? "wrong_pin" : "pin_required" }; }
       return { student: publicStudent_(s, te), pinSet: !!s.pin };
     }
   }
@@ -410,12 +410,12 @@ function parentCmd_(d) {
     // ربط ابن مسجّل: باسم المستخدم ورمز الدخول (الرمز يثبت أن الطالب ابنه)
     case "parent.link": return withLock_(() => {
       const u = String(d.u || "").trim();
-      if (overLimit_("pin", norm_(u))) return { error: "rate_limited" };
+      if (pinLocked_(u)) return { error: "rate_limited" };
       const r = rowByUsername_(st, u);
       if (r < 0) return { error: "not_found" };
       const s = readStudent_(st, r);
       if (!s.pin) return { error: "no_pin" };
-      if (cleanPin_(d.pin) !== s.pin) return { error: "wrong_pin" };
+      if (cleanPin_(d.pin) !== s.pin) { pinFail_(u); return { error: "wrong_pin" }; }
       if (p.kids.indexOf(s.sid) < 0) setParentKids_(p, p.kids.concat(s.sid).slice(-10));
       return { ok: true, name: s.name };
     });
@@ -490,6 +490,18 @@ function overLimit_(kind, id) {
   if (n === L[0] + 1) alert_("limit:" + kind, "تجاوز سقف الطلبات (" + kind + ")" + (id ? " للمعرّف " + id : ""), "عدد الطلبات في النافذة: " + n);
   return n > L[0];
 }
+
+// الإصدار 14: محاولات الدخول تُعدّ عند الفشل فقط (الاستعمال العادي يرسل طلبات كثيرة بالحساب نفسه)
+function failsOf_(key) { return Number(CacheService.getScriptCache().get("fail:" + key) || 0); }
+function noteFail_(key) {
+  const c = CacheService.getScriptCache(), n = failsOf_(key) + 1;
+  c.put("fail:" + key, String(n), 600);
+  if (n === LIMITS_.login[0] + 1) alert_("fail:" + key, "محاولات دخول فاشلة كثيرة للحساب " + key, "عدد المحاولات الفاشلة في آخر 10 دقائق: " + n + "\nإن لم تكن أنت، فقد يحاول أحدٌ تخمين كلمة المرور. الحساب محجوب 10 دقائق تلقائياً.");
+}
+const locked_ = (key) => failsOf_(key) > LIMITS_.login[0];
+// رمز الطالب: 10 محاولات خاطئة كل 10 دقائق لكل اسم مستخدم
+const pinLocked_ = (u) => failsOf_("pin:" + norm_(u)) >= LIMITS_.pin[0];
+function pinFail_(u) { const c = CacheService.getScriptCache(), k = "fail:pin:" + norm_(u); c.put(k, String(failsOf_("pin:" + norm_(u)) + 1), 600); }
 
 /* ---------- التنبيه بالبريد عند تعطّل السجل (الإصدار 12) ---------- */
 // رسالة واحدة على الأكثر لكل نوع خطأ في الساعة، إلى بريد صاحب الجدول
@@ -582,7 +594,8 @@ function adminCred_() {
 function auth_(p, te) {
   const u = String(p.user || "").trim(), pw = String(p.pass || "");
   if (!u || !pw) return null;
-  if (overLimit_("login", u.toLowerCase())) throw new Error("rate_limited");
+  const key = u.toLowerCase();
+  if (locked_(key)) throw new Error("rate_limited");
   const a = adminCred_();
   if (u === a.user && checkPw_(a.pass, pw)) {
     if (!isHash_(a.pass)) props_().setProperties({ ADMIN_USER: a.user, ADMIN_PASS: hashPw_(pw) });
@@ -590,7 +603,7 @@ function auth_(p, te) {
   }
   const lu = u.toLowerCase();
   const t = teachers_(te).find(x => (x.user === u || (x.email && x.email === lu)) && isActive_(x));
-  if (!t || !checkPw_(t.pass, pw)) return null;
+  if (!t || !checkPw_(t.pass, pw)) { noteFail_(key); return null; }
   if (!isHash_(t.pass)) te.getRange(t.row, 2).setNumberFormat("@").setValue(hashPw_(pw));
   return t;
 }
@@ -1191,9 +1204,9 @@ function doGet_(e) {
     const code = String(p.code || "").replace(/\D/g, "");
     if (p.u) {
       // الإصدار 13: الدخول باسم المستخدم يحتاج رمز الطالب (إن كان له رمز)
-      if (overLimit_("pin", norm_(p.u))) return json_({ error: "rate_limited" });
+      if (pinLocked_(p.u)) return json_({ error: "rate_limited" });
       r = rowByUsername_(st, p.u);
-      if (r > 0) { const s0 = readStudent_(st, r); if (s0.pin && cleanPin_(p.pin) !== s0.pin) return json_({ error: cleanPin_(p.pin) ? "wrong_pin" : "pin_required" }); }
+      if (r > 0) { const s0 = readStudent_(st, r); if (s0.pin && cleanPin_(p.pin) !== s0.pin) { if (cleanPin_(p.pin)) pinFail_(p.u); return json_({ error: cleanPin_(p.pin) ? "wrong_pin" : "pin_required" }); } }
     }
     else if (code) {
       if (isDeleted_(code)) return json_({ error: "deleted" });
