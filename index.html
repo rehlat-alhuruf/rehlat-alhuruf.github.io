@@ -493,6 +493,11 @@ html[data-page="index"] body.scene .bar { position: relative; }
 .moremenu .menu > * { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: none; border: 0; font: inherit; color: #17193f; text-decoration: none; text-align: start; cursor: pointer; }
 .moremenu .menu > *:hover, .moremenu .menu > *:focus-visible { background: #f3f4fb; }
 .credit .flinks { font-weight: 700; } .credit .flinks a { color: inherit; }
+.mesum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; width: 100%; background: #fff; border: 1px solid #dfe1f0; border-radius: 16px; padding: 10px 14px; font: inherit; color: #17193f; cursor: pointer; text-align: start; }
+.mesum > span { display: inline-flex; align-items: center; gap: 5px; } .mesum .ic { width: 20px; height: 20px; color: #1d2063; } .mesum b { color: #1d2063; font-variant-numeric: tabular-nums; }
+.mesum .hot .ic { color: #c2213d; } .mesum .goarrow { margin-inline-start: auto; color: #595c85; font-size: .9rem; }
+.mecard { background: var(--ink-navy, #1d2063); color: #fff; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.mecard small { color: #c9cbef; } .mecard b { font-size: 1.15rem; } .mecard .achbar { display: block; height: 8px; background: #ffffff2e; border-radius: 9px; overflow: hidden; } .mecard .achbar i { display: block; height: 100%; background: #ffd23f; border-radius: 9px; }
 .remindrow { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; font-size: .9rem; margin-top: -2px; }
 .dw.goal { cursor: pointer; } .dw.goal svg { width: 44px; height: 44px; } .dw .rg { fill: none; stroke: #eef0f9; stroke-width: 6; } .dw .rf { fill: none; stroke: #1b8456; stroke-width: 6; stroke-linecap: round; transition: stroke-dasharray .8s; }
 .reviewcard, .giftcard { display: flex; align-items: center; gap: 12px; width: 100%; border-radius: 18px; padding: 12px 14px; font: inherit; text-align: start; cursor: pointer; }
@@ -1449,7 +1454,7 @@ window.addEventListener("popstate", (e) => {
   const st = e.state && e.state.rh ? e.state : { rh: P ? "home" : "login", l: CUR, d: {} };
   let n = st.rh; if (st.l) CUR = st.l;
   if (["quiz", "result", "balloons"].includes(n)) n = "lesson";
-  if (["home", "lesson", "stage", "cert", "achieve"].includes(n) && !P) n = "login";
+  if (["home", "lesson", "stage", "cert", "achieve", "me"].includes(n) && !P) n = "login";
   go(n, st.d || {}, true);
 });
 
@@ -1477,10 +1482,10 @@ function mount3d() {
 }
 function render() {
   document.body.classList.toggle("scene", ["stage", "quiz", "balloons", "result"].includes(screen.name));
-  ({ login: Login, tlogin: TLogin, cert: Cert, home: Home, lesson: Lesson, stage: Stage, quiz: Quiz, balloons: Balloons, result: Result, achieve: Achieve })[screen.name]();
+  ({ login: Login, tlogin: TLogin, cert: Cert, home: Home, lesson: Lesson, stage: Stage, quiz: Quiz, balloons: Balloons, result: Result, achieve: Achieve, me: Me })[screen.name]();
   drawTrails();
   mount3d();
-  if (screen.name === "home" && !TEACHER) loadBoard();
+  if (["home", "me"].includes(screen.name) && !TEACHER) loadBoard();
   if (P && !TEACHER && P.remind) saveRemindState();
   // رقم على أيقونة الموقع المثبّت: التمارين الباقية من هدف اليوم
   try { if (navigator.setAppBadge) { const left = P && !TEACHER ? Math.max(0, goalOf() - todayN()) : 0; left ? navigator.setAppBadge(left).catch(() => {}) : navigator.clearAppBadge().catch(() => {}); } } catch (e) {}
@@ -1876,7 +1881,7 @@ async function loadBoard() {
       if (!P.champ.some(c => c.wk === j.lastWeek)) { P.champ.push({ wk: j.lastWeek, r: j.lastRank }); setTimeout(() => { window.FX && FX.confetti(); sfx("badge"); toast(["🥇", "🥈", "🥉"][j.lastRank - 1] + " أنت من أبطال الأسبوع الماضي! تجد وسامك في «إنجازاتي»"); }, 700); }
     }
     save();
-    const el = document.getElementById("boardcard"); if (el && screen.name === "home") el.outerHTML = boardHTML();
+    const el = document.getElementById("boardcard"); if (el && screen.name === "me") el.outerHTML = boardHTML(); else if (screen.name === "home") render();
   } catch (e) {}
 }
 
@@ -1913,6 +1918,31 @@ async function toggleRemind() {
   toast(periodic ? "🔔 سيصلك تذكير يومي بعد الساعة " + P.remindHour + " إن لم تتمرّن" : "🔔 فُعّل التذكير. ليصل والموقع مغلق: ثبّت الموقع على الشاشة الرئيسية (أندرويد)");
   render();
 }
+/* --- صفحتي: أين وصل الطالب، واجباته، ترتيبه، سلسلته وهدفه، مراجعته، واسم مستخدمه --- */
+function meBlocks() {
+  let html = "";
+  if (!TEACHER) html += dayWidget();
+  if (!TEACHER) html += `<div class="codecard ${screen.fresh ? "fresh" : ""}"><span>👤 اسم المستخدم</span><b>${esc(P.username)}</b>
+    <small>${P.pending && CFG.backendUrl ? "⏳ سيُثبَّت عند الاتصال بالإنترنت، وقد يُضاف إليه رقم إن كان مستعملاً." :
+      screen.renamed ? `«${esc(screen.renamed)}» مستعمل من طالب آخر، فصار اسم المستخدم «${esc(P.username)}». اكتبه واحفظه.` :
+      screen.fresh ? "اكتبه واحفظه: به يدخل الطالب من أي جهاز آخر." : "به تدخل من أي جهاز آخر."}</small>
+    ${P.temp ? `<small class="tempnote">🔒 لن يُحفظ اسمك على هذا الجهاز: عند الخروج (🚪) يُزال، ويبقى تقدّمك عند المعلم. <button class="linkbtn" id="keepme">احفظني على هذا الجهاز</button></small>` : ""}</div>`;
+  const hws = hwList(), hwLeft = hws.filter(h => !hwDone(h));
+  if (hws.length) html += `<div class="hwcard"><h2>📝 واجب من معلمك ${hwLeft.length ? `<span class="cnt">${hwLeft.length}</span>` : "✓"}</h2>
+    ${hws.slice().sort((a, b) => hwDone(a) - hwDone(b)).map(h => { const ok = hwDone(h);
+      return `<button class="hwitem ${ok ? "done" : ""}" ${ok ? "" : `data-hw="${h.lesson}"`}><span class="ic">${ok ? "✅" : "📝"}</span>
+        <span class="tx"><b>${esc(hwWhat(h))}</b>${h.note ? `<small>💬 ${esc(h.note)}</small>` : ""}<small>${ok ? "أنجزته، أحسنت!" : hwDue(h)}${h.by ? " · " + esc(h.by) : ""}</small></span>
+        ${ok ? "" : `<span class="goarrow">ابدأ ⬅</span>`}</button>`; }).join("")}</div>`;
+  return html;
+}
+function Me() {
+  let html = bar("صفحتي", "home") + teacherBanner() + offlineNote();
+  const pct = progressPct();
+  html += `<div class="mecard"><small>أين وصلت</small><b>${esc(position())}</b><span class="achbar"><i style="width:${pct}%"></i></span><small>أنجزت ${pct}% من الدروس الجاهزة</small></div>`;
+  if (!TEACHER) html += meBlocks();
+  html += credit() + bottomNav("me");
+  $app.innerHTML = html;
+}
 function Home() {
   let total = 0;
   for (let n = 1; n <= AVAILABLE; n++) total += starsFor(LP(n).best);
@@ -1943,18 +1973,16 @@ function Home() {
         ${ready ? `<button class="go gold tgo" data-lesson="${curL}">هيا نتمرّن</button>` : ""}</div>`;
     } else html += `<div class="today"><div class="trow"><span class="tglyph">✓</span><span class="ttx"><b>أنهيت كل الدروس المتاحة!</b><small>أحسنت، انتظر الدرس القادم.</small></span></div></div>`;
   }
-  if (!TEACHER) html += dayWidget();
-  if (!TEACHER) html += `<div class="codecard ${screen.fresh ? "fresh" : ""}"><span>👤 اسم المستخدم</span><b>${esc(P.username)}</b>
-    <small>${P.pending && CFG.backendUrl ? "⏳ سيُثبَّت عند الاتصال بالإنترنت، وقد يُضاف إليه رقم إن كان مستعملاً." :
-      screen.renamed ? `«${esc(screen.renamed)}» مستعمل من طالب آخر، فصار اسم المستخدم «${esc(P.username)}». اكتبه واحفظه.` :
-      screen.fresh ? "اكتبه واحفظه: به يدخل الطالب من أي جهاز آخر." : "به تدخل من أي جهاز آخر."}</small>
-    ${P.temp ? `<small class="tempnote">🔒 لن يُحفظ اسمك على هذا الجهاز: عند الخروج (🚪) يُزال، ويبقى تقدّمك عند المعلم. <button class="linkbtn" id="keepme">احفظني على هذا الجهاز</button></small>` : ""}</div>`;
-  const hws = hwList(), hwLeft = hws.filter(h => !hwDone(h));
-  if (hws.length) html += `<div class="hwcard"><h2>📝 واجب من معلمك ${hwLeft.length ? `<span class="cnt">${hwLeft.length}</span>` : "✓"}</h2>
-    ${hws.slice().sort((a, b) => hwDone(a) - hwDone(b)).map(h => { const ok = hwDone(h);
-      return `<button class="hwitem ${ok ? "done" : ""}" ${ok ? "" : `data-hw="${h.lesson}"`}><span class="ic">${ok ? "✅" : "📝"}</span>
-        <span class="tx"><b>${esc(hwWhat(h))}</b>${h.note ? `<small>💬 ${esc(h.note)}</small>` : ""}<small>${ok ? "أنجزته، أحسنت!" : hwDue(h)}${h.by ? " · " + esc(h.by) : ""}</small></span>
-        ${ok ? "" : `<span class="goarrow">ابدأ ⬅</span>`}</button>`; }).join("")}</div>`;
+  if (!TEACHER) {
+    // سطر ملخّص صغير يفتح «صفحتي»
+    const b = (DB.board || {})[P.id], hl = hwList().filter(h => !hwDone(h)).length, gw = giftsWaiting().length, mv = Object.keys(P.miss || {}).length;
+    let rank = "";
+    if (b && b.rows) { const mine = P.wk && P.wk.id === b.week ? P.wk.pts : 0, rows = b.rows.map(r => r.me ? Object.assign({}, r, { p: Math.max(r.p, mine) }) : r).sort((x, y) => y.p - x.p), k = rows.findIndex(r => r.me); if (k >= 0 && rows[k].p) rank = (k + 1) + " من " + rows.length; }
+    html += `<button class="mesum" data-go="me" aria-label="افتح صفحتي">
+      <span>${ic("lantern")} <b>${streakOf()}</b></span><span>${ic("target")} <b>${Math.min(todayN(), goalOf())}/${goalOf()}</b></span>
+      ${rank ? `<span>${ic("trophy")} <b>${rank}</b></span>` : ""}${hl ? `<span class="hot">${ic("task")} <b>${hl}</b></span>` : ""}${gw ? `<span class="hot">${ic("gift")}</span>` : ""}${mv ? `<span>${ic("listen")} <b>${mv}</b></span>` : ""}
+      <span class="goarrow">صفحتي ←</span></button>`;
+  }
   const A = achieveStats();
   html += `<button class="achcard" data-go="achieve"><span class="achic">${ic("trophy")}</span><span class="tx"><b>إنجازاتي وشهاداتي</b>
     <small>${A.certs} ${A.certs === 1 ? "شهادة" : "شهادات"} · ${A.badges.filter(b => b.ok).length} من ${A.badges.length} وساماً · ${A.stars} نجمة</small></span><span class="goarrow">افتح ⬅</span></button>`;
@@ -1967,10 +1995,10 @@ function Home() {
       node: `<button class="node ${cls}" data-lesson="${i}" aria-label="الدرس ${ORDINALS[i]}: ${name}">${open || done ? i + 1 : `<span class="lock">${ic("lock")}</span>`}</button>`,
       label: `<button class="tlabel" data-lesson="${i}" tabindex="-1"><small>الدرس ${ORDINALS[i]}</small><b>${name}</b>
         ${n <= AVAILABLE ? `<span class="st-stars">${"⭐".repeat(st)}${"☆".repeat(3 - st)}</span>` : `<span class="st-soon">${open ? "قريباً ✨" : ""}</span>`}
-        ${hwLeft.some(h => h.lesson === n) ? `<span class="hwflag">📝 واجب</span>` : ""}</button>`
+        ${hwList().filter(h => !hwDone(h)).some(h => h.lesson === n) ? `<span class="hwflag">📝 واجب</span>` : ""}</button>`
     };
   }), curL, { sky: true, mood: "home" });
-  html += `</section></div><p class="note" id="ttsnote" ${usingTTS ? "" : "hidden"}>🔈 بعض التعليمات بصوت آلي مؤقت.</p>` + credit() + bottomNav("map", hws.length > 0);
+  html += `</section></div><p class="note" id="ttsnote" ${usingTTS ? "" : "hidden"}>🔈 بعض التعليمات بصوت آلي مؤقت.</p>` + credit() + bottomNav("map");
   $app.innerHTML = html;
 }
 // الشريط السفلي (الكرّاسة): تنقّل بين شاشات موجودة فقط — الخريطة، الواجبات، إنجازاتي، القصة
@@ -1979,7 +2007,7 @@ function bottomNav(on, hasHw) {
   const item = (k, attrs, icon, label) => `<button class="bn ${on === k ? "on" : ""}" ${attrs} ${on === k ? 'aria-current="page"' : ""}>${ic(icon)}<span>${label}</span></button>`;
   return `<nav class="bottomnav" aria-label="التنقل">
     ${item("map", on === "map" ? 'data-scroll="mapcol"' : 'data-go="home"', "find", "الخريطة")}
-    ${hasHw ? item("hw", on === "map" ? 'data-scroll="hwcard"' : 'data-go="home"', "task", "واجباتي") : ""}
+    ${item("me", 'data-go="me"', "user", "صفحتي")}
     ${item("ach", 'data-go="achieve"', "trophy", "إنجازاتي")}
     ${item("story", 'id="story"', "play", "القصة")}</nav>`;
 }
