@@ -398,7 +398,7 @@ function renderLogin() {
     <label for="un">اسم المستخدم أو البريد</label><input id="un" autocomplete="username" dir="ltr" required value="${esc(AUTH.user)}">
     <label for="pw">كلمة المرور</label><input id="pw" type="password" autocomplete="current-password" dir="ltr" required>
     ${AUTH.msg ? `<p class="ok">${esc(AUTH.msg)}</p>` : ""}${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" type="submit">دخول</button>
-    ${links}<a class="muted" href="index.html#teacher">استعراض الدروس في وضع المعلم ←</a></form>`;
+    ${links}<a class="muted" href="index.html#teacher">استعراض الدروس في وضع المعلم ←</a><p class="muted">المدير يدخل باسم المستخدم بدل البريد.</p></form>`;
   if (m === "signup") f = `<form class="panel login" id="sf"><h1>حساب معلم جديد</h1>
     <p class="muted">بعد تأكيد بريدك يصل طلبك إلى المدير، فيقبله ويسند إليك حلقاتك.</p>
     <label for="sn">الاسم الكامل</label><input id="sn" maxlength="60" required placeholder="مثال: الأستاذ أحمد محمد">
