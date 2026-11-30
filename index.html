@@ -1453,7 +1453,8 @@ function Login() {
       showErr("⏳ جارٍ البحث...");
       try {
         const j = await api(isCode(code) ? { action: "student", code } : { action: "student", u: raw });
-        if (!j.student) return showErr(j.error === "deleted" ? "هذا الطالب حُذف من السجل." : "لم نجد طالباً بهذا الاسم. تأكد من الكتابة (مع الرقم إن وُجد).");
+        if (!j.student) return showErr(j.error === "deleted" ? "هذا الطالب حُذف من السجل." : j.error === "rate_limited" ? "محاولات كثيرة في وقت قصير. انتظر بضع دقائق ثم حاول."
+          : j.error === "server_error" ? "حدث خطأ في السجل. حاول بعد قليل." : "لم نجد طالباً بهذا الاسم. تأكد من الكتابة (مع الرقم إن وُجد).");
         const st = { id: String(j.student.sid), name: "", group: "", username: "", l1: blankL1(), seen: Date.now(), temp: !keep };
         applyServer(st, j.student);
         DB.students[st.id] = st; DB.current = st.id; setSession(st.id); P = st; TEACHER = null; save();
@@ -1542,7 +1543,7 @@ const teacherBanner = () => TEACHER ? `<div class="tbanner"><span>👩‍🏫 و
   <span class="tb-actions">${CFG.backendUrl ? `<a href="teacher.html">📋 سجل الطلاب</a>` : ""}<button id="texit">خروج</button></span></div>` : "";
 
 const credit = () => `<footer class="credit"><span>من إنشاء م. كريم عادل اللوح</span><span dir="ltr">Created by Eng. Kareem Adel Allouh</span>
-  <a href="about.html">${ic("info")} عن الموقع · About</a></footer>`;
+  <a href="about.html">${ic("info")} عن الموقع · About</a> <a href="privacy.html">سياسة الخصوصية · Privacy</a></footer>`;
 const offlineNote = () => navigator.onLine ? "" : `<div class="offline">📴 أنت غير متصل بالإنترنت. الدروس تعمل كالمعتاد، ويُرسل التقدّم إلى المعلم عند عودة الاتصال.</div>`;
 window.addEventListener("offline", () => { if (["home", "login"].includes(screen.name)) render(); });
 window.addEventListener("online", () => { if (["home", "login"].includes(screen.name)) render(); });

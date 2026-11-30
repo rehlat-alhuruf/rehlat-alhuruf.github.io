@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>رحلة الحروف · سياسة الخصوصية</title>
+<meta name="description" content="سياسة الخصوصية في موقع رحلة الحروف: ما نجمعه من بيانات الأطفال والمعلمين والمشاركين بأصواتهم، ولماذا، وأين يُحفظ، ومن يراه، وكيف يُحذف.">
+<meta name="theme-color" content="#23266b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="icons/rehla.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/rehla-touch.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Lalezar&display=swap">
+<script src="config.js"></script>
+<style>
+/* صفحة نصية بعمود واحد: مقدمة مختصرة، ثم أقسام مرقّمة بالترتيب الذي يسأل عنه وليّ الأمر */
+:root {
+  --bg: #f7f7fc; --card: #ffffff; --ink: #1b1d45; --soft: #565a86; --line: #dcddf0;
+  --navy: #23266b; --gold: #ffd23f; --gold-soft: #fff6d1;
+  --f-ui: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+  --f-title: "Lalezar", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-ui); font-size: 17px; line-height: 1.8; }
+a { color: var(--navy); }
+.wrap { max-width: 780px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-block: 14px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; text-decoration: none; color: var(--ink); }
+.brand img { width: 40px; height: 40px; border-radius: 10px; }
+.lang { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
+.lang button { font: inherit; font-weight: 800; border: 0; background: none; padding: 4px 14px; border-radius: 999px; cursor: pointer; color: var(--soft); }
+.lang button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+.lang button:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.hero { background: var(--navy); color: #fff; border-radius: 24px; padding: 26px 24px; }
+.hero h1 { margin: 0; font-family: var(--f-title); font-weight: 400; font-size: clamp(2rem, 6vw, 2.8rem); line-height: 1.2; text-wrap: balance; }
+.hero h1 mark { background: linear-gradient(transparent 58%, var(--gold) 58%); color: inherit; padding: 0 4px; }
+.hero p { margin: 8px 0 0; opacity: .95; }
+.hero small { display: block; margin-top: 10px; opacity: .8; font-size: .85rem; }
+.short { background: var(--gold-soft); border: 1px solid #f0dc8a; border-radius: 18px; padding: 14px 18px; margin-top: 18px; }
+.short h2 { margin: 0 0 6px; font-size: 1.15rem; }
+.short ul { margin: 0; padding-inline-start: 1.2em; }
+section { padding-block: 22px 4px; }
+h2 { font-size: 1.3rem; margin: 0 0 10px; text-wrap: balance; display: flex; gap: 10px; align-items: baseline; }
+h2 .n { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--navy); color: #fff; display: inline-grid; place-items: center; font-size: .95rem; font-variant-numeric: tabular-nums; }
+h3 { font-size: 1.05rem; margin: 14px 0 4px; }
+p, li { color: #34375f; }
+.hero p { color: #fff; }
+td:first-child { width: 30%; }
+ul { padding-inline-start: 1.3em; margin: 6px 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; background: var(--card); border-radius: 14px; overflow: hidden; font-size: .95rem; }
+th, td { text-align: start; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: #eceefa; font-weight: 700; }
+.contact { background: var(--card); border: 2px solid var(--navy); border-radius: 16px; padding: 14px 18px; }
+.credit { margin-block: 30px 24px; text-align: center; color: var(--soft); font-size: .9rem; display: flex; flex-direction: column; gap: 2px; }
+[hidden] { display: none !important; }
+#en { direction: ltr; text-align: left; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="brand" href="index.html?app"><img src="icons/rehla-192.png" alt=""> <span data-ar>رحلة الحروف</span><span data-en hidden>Letters Journey</span></a>
+    <div class="lang" role="group" aria-label="Language / اللغة">
+      <button type="button" data-set="ar" aria-pressed="true">العربية</button>
+      <button type="button" data-set="en" aria-pressed="false">English</button>
+    </div>
+  </div>
+
+  <!-- ===================== العربية ===================== -->
+  <main id="ar">
+    <div class="hero">
+      <h1>سياسة <mark>الخصوصية</mark></h1>
+      <p>«رحلة الحروف» موقع لتعليم الأطفال قراءة القرآن الكريم. ولأن أكثر مستخدميه أطفال، نجمع أقل قدر ممكن من البيانات، ولا نبيعها ولا نعرضها لأحد خارج الحلقة والإدارة.</p>
+      <small>آخر تحديث: 30 نوفمبر 2026</small>
+    </div>
+
+    <div class="short">
+      <h2>باختصار</h2>
+      <ul>
+        <li>لا إعلانات، ولا أدوات تتبّع، ولا بيع للبيانات.</li>
+        <li>المعلم أو الإدارة هم من يسجّلون الطالب. لا يستطيع الطفل إنشاء حساب بنفسه.</li>
+        <li>البيانات محفوظة في جدول Google خاص بإدارة الموقع.</li>
+        <li>يراها معلم الحلقة والإدارة، ووليّ الأمر برابطه الخاص.</li>
+        <li>تستطيع طلب حذف بيانات طفلك في أي وقت.</li>
+      </ul>
+    </div>
+
+    <section>
+      <h2><span class="n">1</span>ما البيانات التي نجمعها؟</h2>
+      <div class="table"><table>
+        <thead><tr><th>عن من</th><th>البيانات</th></tr></thead>
+        <tbody>
+          <tr><td><b>الطالب</b></td><td>الاسم كما يكتبه المعلم، واسم المستخدم، ورقم داخلي، والحلقة، ومعلم الحلقة. ثم التقدّم في الدروس: المراحل والألعاب المنجزة، ونتائج الاختبارات، وإجابة كل سؤال (صحيحة أو خاطئة)، ووقت كل نشاط، والواجبات المنجزة.</td></tr>
+          <tr><td><b>المعلم والمدير</b></td><td>الاسم، واسم المستخدم، وكلمة المرور، والحلقات المسندة إليه، وسجل التعديلات التي أجراها.</td></tr>
+          <tr><td><b>المشارك بصوته</b> (بنك الأصوات)</td><td>التسجيلات الصوتية التي يوافق على إرسالها، واسمه، وهل هو بالغ أم طفل، وعمره إن كتبه، ونوع جهازه، وملخص تجربة الحكم على النطق، ونسخة نص الموافقة.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>ما لا نجمعه</h3>
+      <ul>
+        <li>لا نطلب بريداً إلكترونياً ولا رقم هاتف ولا عنواناً من الطالب.</li>
+        <li><b>صوت الطالب في «🎙️ اقرأ أنت»</b> يُحلَّل على جهازه فقط، ولا يُرسل إلى أي مكان.</li>
+        <li>لا نستعمل ملفات تعريف الارتباط (الكوكيز) للتتبّع، ولا أدوات إحصاء خارجية.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">2</span>لماذا نجمعها؟</h2>
+      <ul>
+        <li>ليكمل الطالب من حيث توقف، من أي جهاز.</li>
+        <li>ليتابع المعلم تقدّم طلاب حلقته، ويرسل الواجبات، ويعرف من يحتاج مساعدة.</li>
+        <li>لإصدار الشهادات باسم الطالب، ولتقرير وليّ الأمر.</li>
+        <li>لمعرفة الأسئلة الأصعب، فنحسّن الدروس. هذا الإحصاء جماعي بلا أسماء.</li>
+        <li>تسجيلات بنك الأصوات: ليتعلّم الموقع الحكم على نطق الطلاب، وقد يُختار تسجيل منها «أفضل صوت» يسمعه الطلاب في الدروس.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">3</span>أين تُحفظ؟</h2>
+      <ul>
+        <li><b>على Google:</b> جدول Google Sheets، وملفات Google Drive للتسجيلات الصوتية والنسخ الاحتياطية. كلها في حساب Google الخاص بإدارة الموقع، ويديرها برنامج صغير (Google Apps Script) يملكه المشروع.</li>
+        <li><b>على جهاز الطالب:</b> يحفظ المتصفح اسم الطالب وتقدّمه، ليعمل الموقع دون إنترنت. إن لم يختر الطالب «احفظ اسمي على هذا الجهاز»، يُزال ذلك عند الخروج 🚪.</li>
+        <li><b>على GitHub Pages:</b> هو مكان استضافة صفحات الموقع نفسها، ولا يُحفظ فيه شيء من بيانات الطلاب.</li>
+        <li>تُحمَّل خطوط الكتابة من Google Fonts. هذا يعني أن Google ترى عنوان جهازك على الإنترنت عند تحميلها، كأي موقع يستعمل هذه الخطوط.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">4</span>من يراها؟</h2>
+      <div class="table"><table>
+        <thead><tr><th>الشخص</th><th>ماذا يرى</th></tr></thead>
+        <tbody>
+          <tr><td>الطالب</td><td>تقدّمه وشهاداته فقط، بعد الدخول باسم المستخدم.</td></tr>
+          <tr><td>معلم الحلقة</td><td>طلاب حلقاته فقط: الأسماء والتقدّم والنتائج والواجبات.</td></tr>
+          <tr><td>المدير والمدير المساعد</td><td>كل الطلاب والمعلمين والحلقات. المدير الرئيسي وحده يحذف.</td></tr>
+          <tr><td>وليّ الأمر</td><td>تقرير طفله فقط، برابط خاص يعطيه إياه المعلم. لا يظهر فيه اسم المستخدم ولا الرقم الداخلي.</td></tr>
+          <tr><td>المدير والمدير المساعد</td><td>تسجيلات بنك الأصوات: يستمعان إليها قبل قبولها.</td></tr>
+        </tbody>
+      </table></div>
+      <p>لا نشارك البيانات مع أي جهة أخرى، ولا نستعملها في إعلانات.</p>
+    </section>
+
+    <section>
+      <h2><span class="n">5</span>كم مدة الاحتفاظ بها؟</h2>
+      <ul>
+        <li>بيانات الطالب وسجل نشاطه: ما دام مسجّلاً في الموقع، أو حتى يطلب وليّ الأمر حذفها.</li>
+        <li>النسخ الاحتياطية: نسخة أسبوعية، ويُحتفظ بآخر 12 نسخة فقط (نحو 3 أشهر). لذلك قد تبقى البيانات المحذوفة في نسخة احتياطية حتى 3 أشهر، ثم تزول.</li>
+        <li>تسجيلات بنك الأصوات: حتى يطلب صاحبها حذفها.</li>
+        <li>عند حذف الطالب يُحذف معه تقدّمه وسجل نشاطه وإجاباته. ويبقى أمران فقط: رقمه الداخلي حتى لا يعود حسابه من جهاز قديم، وسطر في «سجل التعديلات» يراه المدير الرئيسي وحده يذكر اسم الطالب ومن حذفه ومتى.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">6</span>الأطفال وموافقة وليّ الأمر</h2>
+      <p>الموقع موجّه للأطفال، لذلك لا يسجّل الطفل نفسه. الذي يسجّله هو معلمه أو إدارة الحلقة، وهي المسؤولة عن إبلاغ وليّ الأمر وأخذ موافقته. وتسجيل صوت طفل في بنك الأصوات يحتاج موافقة وليّ أمره صراحة قبل الإرسال.</p>
+    </section>
+
+    <section>
+      <h2><span class="n">7</span>حقوقك: الاطلاع والتصحيح والحذف</h2>
+      <ul>
+        <li><b>الاطلاع:</b> اطلب من المعلم رابط تقرير وليّ الأمر.</li>
+        <li><b>التصحيح:</b> اطلب من المعلم تعديل الاسم أو الحلقة.</li>
+        <li><b>الحذف:</b> اطلب من المعلم أو الإدارة حذف بيانات طفلك. يحذفها المدير الرئيسي من السجل، وتزول من النسخ الاحتياطية خلال 3 أشهر.</li>
+        <li><b>بيانات الجهاز:</b> اضغط زر الخروج 🚪، أو زر ✕ على بطاقة الطالب في صفحة الدخول.</li>
+        <li><b>تسجيلات الصوت:</b> اطلب حذفها من إدارة الموقع في أي وقت.</li>
+      </ul>
+      <div class="contact">
+        <b>للتواصل بشأن الخصوصية:</b>
+        <p style="margin:4px 0 0">تواصل مع معلم الحلقة أو إدارة الجهة التي سجّلت الطالب.<span class="mail" hidden> أو راسلنا على: <span class="addr" dir="ltr"></span></span></p>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="n">8</span>حماية البيانات</h2>
+      <ul>
+        <li>الاتصال بالموقع مشفّر دائماً (HTTPS).</li>
+        <li>بيانات السجل لا يقرؤها إلا من يدخل بكلمة مرور المعلم أو المدير، وصلاحية كل واحد بحسب دوره.</li>
+        <li>يخرج المعلم تلقائياً بعد 30 دقيقة دون استعمال.</li>
+        <li>للسجل سقف لعدد الطلبات يمنع العبث، ويصل المديرَ تنبيه بالبريد إن تعطّل.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">9</span>تغيير هذه السياسة</h2>
+      <p>إن غيّرنا شيئاً مهماً في هذه السياسة، حدّثنا تاريخها أعلى الصفحة.</p>
+    </section>
+  </main>
+
+  <!-- ===================== English ===================== -->
+  <main id="en" hidden>
+    <div class="hero">
+      <h1>Privacy <mark>Policy</mark></h1>
+      <p>Letters Journey teaches children to read the Quran. Because most of its users are children, we collect as little as we can, and we never sell it or show it to anyone outside the class and the administration.</p>
+      <small>Last updated: 30 November 2026</small>
+    </div>
+
+    <div class="short">
+      <h2>In short</h2>
+      <ul>
+        <li>No ads, no trackers, no selling data.</li>
+        <li>Children are registered by their teacher or the administration; a child cannot create an account alone.</li>
+        <li>Data is kept in a private Google spreadsheet owned by the site's administration.</li>
+        <li>It is seen by the class teacher and the administration, and by the parent through a private link.</li>
+        <li>You can ask for your child's data to be deleted at any time.</li>
+      </ul>
+    </div>
+
+    <section>
+      <h2><span class="n">1</span>What we collect</h2>
+      <div class="table"><table>
+        <thead><tr><th>About</th><th>Data</th></tr></thead>
+        <tbody>
+          <tr><td><b>Students</b></td><td>Name as entered by the teacher, username, an internal number, class and class teacher. Then lesson progress: completed stages and games, test scores, whether each answer was right or wrong, the time of each activity, and completed homework.</td></tr>
+          <tr><td><b>Teachers and admins</b></td><td>Name, username, password, assigned classes, and a log of the changes they make.</td></tr>
+          <tr><td><b>Voice contributors</b> (voice bank)</td><td>The recordings they agree to send, their name, adult or child, age if given, device type, a summary of the pronunciation test, and the consent version.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>What we don't collect</h3>
+      <ul>
+        <li>No email, phone number or address from students.</li>
+        <li><b>A student's voice in “🎙️ Read it yourself”</b> is analysed on their own device and never sent anywhere.</li>
+        <li>No tracking cookies and no third-party analytics.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">2</span>Why</h2>
+      <ul>
+        <li>So the student can continue from any device.</li>
+        <li>So the teacher can follow progress, set homework and see who needs help.</li>
+        <li>To issue certificates and the parent report.</li>
+        <li>To find the hardest questions and improve the lessons. This uses class-wide figures without names.</li>
+        <li>Voice bank recordings teach the site to judge pronunciation, and one may be chosen as the “best voice” that students hear in lessons.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">3</span>Where it is stored</h2>
+      <ul>
+        <li><b>Google:</b> a Google Sheets spreadsheet and Google Drive files (voice recordings and backups), all in the administration's own Google account, run by a small Google Apps Script program owned by the project.</li>
+        <li><b>The student's device:</b> the browser keeps the student's name and progress so the site works offline. Unless “Keep my name on this device” is chosen, this is removed on sign-out 🚪.</li>
+        <li><b>GitHub Pages</b> hosts the site's pages only; no student data is stored there.</li>
+        <li>Fonts load from Google Fonts, so Google sees your device's internet address when they load, as on any site that uses them.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">4</span>Who can see it</h2>
+      <div class="table"><table>
+        <thead><tr><th>Who</th><th>What they see</th></tr></thead>
+        <tbody>
+          <tr><td>Student</td><td>Their own progress and certificates, after signing in with their username.</td></tr>
+          <tr><td>Class teacher</td><td>Only the students in their classes.</td></tr>
+          <tr><td>Admin and assistant admin</td><td>All students, teachers and classes. Only the main admin can delete.</td></tr>
+          <tr><td>Parent</td><td>Their own child's report, through a private link from the teacher, without the username or internal number.</td></tr>
+          <tr><td>Admin and assistant admin</td><td>Voice bank recordings, which they listen to before accepting.</td></tr>
+        </tbody>
+      </table></div>
+      <p>We don't share data with any other party or use it for advertising.</p>
+    </section>
+
+    <section>
+      <h2><span class="n">5</span>How long we keep it</h2>
+      <ul>
+        <li>Student data and activity: while the student is registered, or until a parent asks for deletion.</li>
+        <li>Backups: one a week, keeping only the last 12 (about 3 months), so deleted data may remain in a backup for up to 3 months.</li>
+        <li>Voice recordings: until the contributor asks for deletion.</li>
+        <li>Deleting a student also deletes their progress, activity log and answers. Only two things remain: their internal number, so the account can't reappear from an old device, and one line in the change log, seen only by the main admin, naming the student and who deleted them and when.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">6</span>Children and parental consent</h2>
+      <p>The site is for children, so a child never registers alone: the teacher or class administration registers them and is responsible for informing the parent and obtaining consent. Recording a child's voice for the voice bank requires the parent's explicit consent before sending.</p>
+    </section>
+
+    <section>
+      <h2><span class="n">7</span>Your rights: access, correction, deletion</h2>
+      <ul>
+        <li><b>Access:</b> ask the teacher for the parent report link.</li>
+        <li><b>Correction:</b> ask the teacher to fix the name or class.</li>
+        <li><b>Deletion:</b> ask the teacher or administration. The main admin deletes it from the records, and it leaves the backups within 3 months.</li>
+        <li><b>Device data:</b> use sign-out 🚪, or ✕ on the student's card on the sign-in page.</li>
+        <li><b>Voice recordings:</b> ask the site's administration to delete them at any time.</li>
+      </ul>
+      <div class="contact">
+        <b>Privacy contact:</b>
+        <p style="margin:4px 0 0">Contact the class teacher or the organisation that registered the student.<span class="mail" hidden> Or write to: <span class="addr"></span></span></p>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="n">8</span>Protecting data</h2>
+      <ul>
+        <li>The connection is always encrypted (HTTPS).</li>
+        <li>Records can only be read with a teacher or admin password, each limited to their role.</li>
+        <li>Teachers are signed out after 30 minutes of inactivity.</li>
+        <li>The records have a request limit against abuse, and the admin is emailed if they stop working.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">9</span>Changes</h2>
+      <p>If we change anything important, we update the date at the top of this page.</p>
+    </section>
+  </main>
+
+  <footer class="credit"><span>من إنشاء م. كريم عادل اللوح</span><span dir="ltr">Created by Eng. Kareem Adel Allouh</span>
+    <a href="about.html"><span data-ar>عن الموقع</span><span data-en hidden>About</span></a></footer>
+</div>
+<script>
+(function () {
+  // بريد التواصل (اختياري) من config.js ← privacyContact
+  const mail = ((window.QAIDA_CONFIG || {}).privacyContact || "").trim();
+  if (mail) document.querySelectorAll(".mail").forEach(s => { s.hidden = false; s.querySelector(".addr").textContent = mail; });
+  const set = (l) => {
+    document.getElementById("ar").hidden = l !== "ar";
+    document.getElementById("en").hidden = l !== "en";
+    document.documentElement.lang = l; document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
+    document.querySelectorAll("[data-ar]").forEach(e => e.hidden = l !== "ar");
+    document.querySelectorAll("[data-en]").forEach(e => e.hidden = l !== "en");
+    document.querySelectorAll("[data-set]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.set === l)));
+    document.title = l === "ar" ? "رحلة الحروف · سياسة الخصوصية" : "Letters Journey · Privacy Policy";
+    try { localStorage.setItem("about-lang", l); } catch (e) {}
+  };
+  let l = null; try { l = localStorage.getItem("about-lang"); } catch (e) {}
+  if (location.hash === "#en" || location.hash === "#ar") l = location.hash.slice(1);
+  set(l || ((navigator.language || "ar").toLowerCase().startsWith("ar") ? "ar" : "en"));
+  document.querySelectorAll("[data-set]").forEach(b => b.onclick = () => set(b.dataset.set));
+})();
+</script>
+</body>
+</html>

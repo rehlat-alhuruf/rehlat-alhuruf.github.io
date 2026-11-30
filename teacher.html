@@ -180,7 +180,7 @@ function lessonOf(s, n) {
   return { stages: x.stages || [], games: x.games || [], best: Number(x.best) || 0, tries: Number(x.tries) || 0, passedAt: x.passedAt };
 }
 const passedList = (s) => LESSONS_T.filter(L => lessonOf(s, L.n).best >= 8).map(L => L.n);
-const NEED_VERSION = 11;
+const NEED_VERSION = 12;
 // عدد الخطوات المنجزة في درس (المراحل + اللعبتان + الاختبار)
 function stepsDone(s, L) {
   const x = lessonOf(s, L.n);
@@ -201,6 +201,8 @@ function needsCare(s) {
 }
 const ERR = {
   wrong_password: "اسم المستخدم أو كلمة المرور غير صحيحة.",
+  server_error: "حدث خطأ في السجل، وأُرسل تنبيه بالبريد إلى المدير. حاول بعد قليل.",
+  rate_limited: "طلبات كثيرة في وقت قصير. انتظر بضع دقائق ثم حاول.",
   not_your_group: "هذه الحلقة ليست من حلقاتك.",
   admin_only: "هذا للمدير فقط.",
   user_taken: "اسم المستخدم مستعمل من قبل.",
@@ -345,7 +347,7 @@ function render() {
   ({ students: bindStudents, hw: bindHw, voices: bindVoices, weekly: bindWeekly, stats: bindStats, audit: bindAudit, teachers: bindTeachers, groups: bindGroups, account: bindAccount })[UI.tab]();
 }
 
-const credit = () => `<footer class="credit"><span>من إنشاء م. كريم عادل اللوح</span><span dir="ltr">Created by Eng. Kareem Adel Allouh</span><a href="about.html">عن الموقع · About</a></footer>`;
+const credit = () => `<footer class="credit"><span>من إنشاء م. كريم عادل اللوح</span><span dir="ltr">Created by Eng. Kareem Adel Allouh</span><a href="about.html">عن الموقع · About</a> <a href="privacy.html">سياسة الخصوصية</a></footer>`;
 function renderLogin() {
   root.innerHTML = `<form class="panel login" id="lf"><h1>سجل المعلم</h1>
     <label for="un">اسم المستخدم</label><input id="un" autocomplete="username" dir="ltr" required>
@@ -392,7 +394,8 @@ function studentsTab() {
       <div class="bar"><i style="width:${scope.length ? Math.round(ok / scope.length * 100) : 0}%"></i></div>
       <span class="muted">✓ ${ok} ناجح · ${on} يتعلّم</span></div>`; }).join("")}</div>
     ${me.admin ? `<div class="actions"><button class="btn ghost small" id="repair">🔧 إصلاح التقدّم الناقص من سجل النشاط</button>
-      <button class="btn ghost small" id="backup">💾 نسخة احتياطية الآن</button><span class="msg" id="repmsg"></span></div>` : ""}</div>
+      <button class="btn ghost small" id="backup">💾 نسخة احتياطية الآن</button>
+      ${me.main ? `<button class="btn ghost small" id="alerttest">📧 تجربة التنبيه</button>` : ""}<span class="msg" id="repmsg"></span></div>` : ""}</div>
   <form class="panel" id="addf" autocomplete="off">
     <h2>تسجيل طالب جديد</h2>
     <div class="row r4">
@@ -514,6 +517,10 @@ function bindStudents() {
   if ($("backup")) $("backup").onclick = (e) => busy(e.currentTarget, async () => {
     const j = await call("backup");
     flash("repmsg", j.error ? (j.error === "unknown_action" ? "انشر كود الجدول الجديد أولاً (الإصدار 7)." : "تعذّرت النسخة: " + errText(j.error)) : `حُفظت نسخة في Drive ✓ (${j.name})`, !j.error);
+  });
+  if ($("alerttest")) $("alerttest").onclick = (e) => busy(e.currentTarget, async () => {
+    const j = await call("alert.test");
+    flash("repmsg", j.error ? (j.error === "unknown_action" ? "انشر كود الجدول الجديد أولاً (الإصدار 12)." : errText(j.error)) : `أُرسلت رسالة تجربة إلى ${j.to || "بريدك"} ✓ (انظر البريد الوارد أو الرسائل غير المرغوبة)`, !j.error);
   });
   if ($("repair")) $("repair").onclick = (e) => busy(e.currentTarget, async () => {
     const j = await call("repair");

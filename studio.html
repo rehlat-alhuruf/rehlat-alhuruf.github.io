@@ -111,7 +111,7 @@ function render() {
       <button class="tab ${UI.tab === "send" ? "on" : ""}" data-tab="send">٣. الإرسال${unsent ? " (" + unsent + ")" : ""}</button></div>`;
   h += ({ rec: recTab, test: testTab, send: sendTab })[UI.tab]();
   h += UI.msg ? `<p class="err">${esc(UI.msg)}</p>` : "";
-  h += `<p class="credit">رحلة الحروف · من إنشاء م. كريم عادل اللوح · تبقى التسجيلات على جهازك حتى توافق على إرسالها</p>`;
+  h += `<p class="credit">رحلة الحروف · من إنشاء م. كريم عادل اللوح · تبقى التسجيلات على جهازك حتى توافق على إرسالها · <a href="privacy.html">سياسة الخصوصية</a></p>`;
   root.innerHTML = h; bind();
 }
 function kindPicker() {
@@ -178,6 +178,7 @@ function sendTab() {
         <li>قد يُختار تسجيلك «أفضل صوت» لمقطع ما، فيسمعه الطلاب داخل الدروس.</li>
         <li>إن كان في التسجيلات صوت طفل، فأنا وليّ أمره أو مأذون منه بذلك.</li>
         <li>أستطيع طلب حذف تسجيلاتي في أي وقت من صاحب المشروع.</li></ul>
+      <p class="muted">التفاصيل في <a href="privacy.html" target="_blank">سياسة الخصوصية</a>.</p>
       <p><b>هل توافق؟</b></p>
       <div class="row"><button class="btn green" id="yes" ${P.name ? "" : "disabled"}>✅ نعم، أوافق وأرسل</button><button class="btn ghost" id="no">❌ لا، لا أوافق</button></div></div>`;
     if (UI.refused) h += `<div class="panel"><p>لم يُرسل شيء. تبقى تسجيلاتك على هذا الجهاز فقط.</p>

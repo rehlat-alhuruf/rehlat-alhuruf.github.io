@@ -88,7 +88,7 @@ const ORD = ["الأول","الثاني","الثالث","الرابع","الخا
 const root = document.getElementById("root");
 const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const key = (location.hash.replace(/^#k?=?/, "") || new URLSearchParams(location.search).get("k") || "").trim();
-const credit = `<footer class="credit"><span>من إنشاء م. كريم عادل اللوح</span><span dir="ltr">Created by Eng. Kareem Adel Allouh</span></footer>`;
+const credit = `<footer class="credit"><span>من إنشاء م. كريم عادل اللوح</span><span dir="ltr">Created by Eng. Kareem Adel Allouh</span><a href="privacy.html">سياسة الخصوصية</a></footer>`;
 
 function days(iso) { return iso ? Math.floor((Date.now() - new Date(iso)) / 864e5) : null; }
 function ago(iso) {

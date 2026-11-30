@@ -12,7 +12,7 @@
 const ADMIN_USERNAME = "admin";
 const ADMIN_PASSWORD = "غير-هذه-الكلمة";
 
-const VERSION = 11;
+const VERSION = 12;
 const STUDENTS = "الطلاب";
 const EVENTS = "سجل النشاط";
 const TEACHERS = "المعلمون";
@@ -153,6 +153,16 @@ function extraSheet_(name, headers, color) {
 const auditSheet_ = () => extraSheet_(AUDIT, ["الوقت", "المستخدم", "الاسم", "الدور", "العملية", "على", "التفاصيل"], "#ffe2cc");
 const hwSheet_ = () => { const sh = extraSheet_(HOMEWORK, HW_HEADERS, "#e3f7d8"); sh.getRange("A:A").setNumberFormat("@"); sh.getRange("G:G").setNumberFormat("@"); return sh; };
 const answersSheet_ = () => extraSheet_(ANSWERS, ["الوقت", "المعرّف الداخلي", "الحلقة", "النشاط", "السؤال", "صحيح؟ (1/0)"], "#e2f0ff");
+// يحذف من الورقة كل صف قيمته في العمود col تساوي id (بإعادة كتابة الصفوف الباقية دفعة واحدة)
+function purgeRows_(sh, col, id) {
+  const last = sh.getLastRow(); if (last < 2) return 0;
+  const w = sh.getLastColumn(), vals = sh.getRange(2, 1, last - 1, w).getValues();
+  const keep = vals.filter(r => String(r[col - 1]) !== String(id));
+  const n = vals.length - keep.length; if (!n) return 0;
+  sh.getRange(2, 1, last - 1, w).clearContent();
+  if (keep.length) sh.getRange(2, 1, keep.length, w).setValues(keep);
+  return n;
+}
 // كل تعديل يقوم به معلم أو مدير يُسجَّل هنا (يراه المدير الرئيسي)
 function audit_(t, action, target, details) {
   try {
@@ -177,6 +187,42 @@ function withLock_(fn) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try { return fn(); } finally { lock.releaseLock(); }
+}
+
+/* ---------- سقف للطلبات (الإصدار 12): يمنع العبث أو إغراق السجل ---------- */
+// يعدّ الطلبات لكل مفتاح في نافذة زمنية (CacheService)، ويرفض ما زاد على الحد
+const LIMITS_ = {
+  student: [60, 600],     // نشاط طالب واحد: 60 نشاطاً كل 10 دقائق (الطفل الحقيقي لا يقترب منها)
+  silent: [40, 600],      // المزامنة الصامتة لطالب واحد
+  all: [3000, 3600],      // كل الأنشطة من كل الطلاب: 3000 في الساعة
+  lookup: [600, 600]      // البحث العام عن طالب باسم المستخدم: 600 كل 10 دقائق
+};
+function overLimit_(kind, id) {
+  const L = LIMITS_[kind]; if (!L) return false;
+  const c = CacheService.getScriptCache(), slot = Math.floor(Date.now() / 1000 / L[1]);
+  const key = "rl:" + kind + ":" + (id || "") + ":" + slot;
+  const n = Number(c.get(key) || 0) + 1;
+  c.put(key, String(n), L[1] + 60);
+  if (n === L[0] + 1) alert_("limit:" + kind, "تجاوز سقف الطلبات (" + kind + ")" + (id ? " للمعرّف " + id : ""), "عدد الطلبات في النافذة: " + n);
+  return n > L[0];
+}
+
+/* ---------- التنبيه بالبريد عند تعطّل السجل (الإصدار 12) ---------- */
+// رسالة واحدة على الأكثر لكل نوع خطأ في الساعة، إلى بريد صاحب الجدول
+function alert_(kind, title, detail) {
+  try {
+    const c = CacheService.getScriptCache(), key = "alert:" + String(kind).slice(0, 80);
+    if (c.get(key)) return;
+    c.put(key, "1", 3600);
+    const to = Session.getEffectiveUser().getEmail();
+    if (!to) return;
+    MailApp.sendEmail(to, "⚠️ تنبيه من سجل رحلة الحروف: " + title,
+      title + "\n\n" + (detail || "") + "\n\nالوقت: " + new Date().toLocaleString("ar-EG") +
+      "\nالإصدار: " + VERSION + "\n\nلن تصلك رسالة أخرى عن الخطأ نفسه قبل ساعة.");
+  } catch (e) {}
+}
+function errInfo_(err, d) {
+  return String(err && err.stack || err) + "\n\nالطلب: " + String((d && d.action) || "نشاط طالب");
 }
 
 /* ---------- أسماء مستخدمي الطلاب ---------- */
@@ -331,11 +377,20 @@ function hwFor_(group) {
 
 /* ---------- POST ---------- */
 function doPost(e) {
-  const d = JSON.parse(e.postData.contents || "{}");
-  if (d.action === "student.register") return json_(withLock_(() => selfRegister_(d)));
-  if (d.action === "voice.submit") return json_(withLock_(() => voiceSubmit_(d)));
-  if (d.action) return json_(command_(d));
-  return withLock_(() => logEvent_(d));
+  let d = {};
+  try {
+    d = JSON.parse((e && e.postData && e.postData.contents) || "{}");
+    if (d.action === "student.register") return json_(withLock_(() => selfRegister_(d)));
+    if (d.action === "voice.submit") return json_(withLock_(() => voiceSubmit_(d)));
+    if (d.action) return json_(command_(d));
+    // نشاط طالب: سقف لكل طالب، وسقف عام لكل الطلاب
+    const sid = String(d.sid || "").slice(0, 20);
+    if (overLimit_(d.silent ? "silent" : "student", sid) || overLimit_("all", "")) return out_("rate_limited");
+    return withLock_(() => logEvent_(d));
+  } catch (err) {
+    alert_("post:" + String(err && err.message || err).slice(0, 60), "خطأ في استقبال طلب", errInfo_(err, d));
+    return json_({ error: "server_error" });
+  }
 }
 
 // تسجيل الطالب لنفسه من الموقع: يحصل على اسم مستخدم فريد
@@ -456,9 +511,10 @@ function command_(d) {
         const s = readStudent_(st, r);
         st.deleteRow(r);
         markDeleted_(s.sid);
-        ev.appendRow([new Date(), s.name, s.group, "حذفه " + t.name, "", "", "", s.sid]);
-        audit_(t, "حذف طالب", s.name, "الحلقة: " + (s.group || "بدون") + " · كان: " + s.position);
-        return { ok: true };
+        // الإصدار 12 (سياسة الخصوصية): يُحذف كل نشاط الطالب وإجاباته، ولا يبقى اسمه إلا في سجل التعديلات للمدير الرئيسي
+        const removed = purgeRows_(ev, 8, s.sid) + purgeRows_(answersSheet_(), 2, s.sid);
+        audit_(t, "حذف طالب", s.name, "الحلقة: " + (s.group || "بدون") + " · حُذف معه " + removed + " صفاً من النشاط والإجابات");
+        return { ok: true, removed };
       });
 
       /* --- تقرير ولي الأمر: رابط خاص لكل طالب --- */
@@ -481,6 +537,12 @@ function command_(d) {
 
       /* --- النسخة الاحتياطية (للمدير) --- */
       case "backup": needAdmin(); { const name = backupNow(); audit_(t, "نسخة احتياطية", name, ""); return { ok: true, name }; }
+      // تجربة التنبيه بالبريد (للمدير الرئيسي): يرسل رسالة الآن ليتأكد أنها تصل
+      case "alert.test": needMain(); {
+        CacheService.getScriptCache().remove("alert:test");
+        alert_("test", "رسالة تجربة", "هذه رسالة تجربة من زر «📧 تجربة التنبيه» في سجل المعلم. إن وصلتك فالتنبيهات تعمل ✓");
+        return { ok: true, to: Session.getEffectiveUser().getEmail() };
+      }
 
       /* --- نقل عدة طلاب إلى حلقة --- */
       case "students.move": return withLock_(() => {
@@ -716,7 +778,11 @@ function command_(d) {
     }
     return { error: "unknown_action" };
   } catch (err) {
-    return { error: String(err.message || err) };
+    const m = String(err.message || err);
+    // أخطاء الصلاحيات والإدخال متوقعة؛ أما غيرها فعطل حقيقي يستحق تنبيهاً
+    if (!/^(admin_only|main_only|wrong_password|not_allowed|forbidden|bad_|no_|not_found|exists|taken|empty)/.test(m))
+      alert_("cmd:" + m.slice(0, 60), "خطأ في أمر من سجل المعلم", errInfo_(err, d));
+    return { error: m };
   }
 }
 
@@ -737,6 +803,13 @@ function dashboard_(S, t, me) {
 
 /* ---------- GET: طلبات عامة لا تحتاج كلمة مرور ---------- */
 function doGet(e) {
+  try { return doGet_(e); }
+  catch (err) {
+    alert_("get:" + String(err && err.message || err).slice(0, 60), "خطأ في طلب قراءة", errInfo_(err, { action: (e && e.parameter && e.parameter.action) || "get" }));
+    return json_({ error: "server_error" });
+  }
+}
+function doGet_(e) {
   const p = (e && e.parameter) || {};
   const { st, te, gr } = sheets_();
   if (p.action === "groups") return json_({ groups: allGroups_(te, gr), teachers: groupTeacher_(te) });
@@ -744,6 +817,7 @@ function doGet(e) {
   if (p.action === "bank") return json_(bankGet_(String(p.keys || "")));
   if (p.action === "voice") return json_(bestVoice_(String(p.k || "")));
   if (p.action === "student") {
+    if (overLimit_("lookup", "")) return json_({ error: "rate_limited" });
     let r = -1;
     const code = String(p.code || "").replace(/\D/g, "");
     if (p.u) r = rowByUsername_(st, p.u);
