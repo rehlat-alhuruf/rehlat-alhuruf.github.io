@@ -15,6 +15,7 @@
 <script src="cert.js"></script>
 <script src="intro.js"></script>
 <script src="icons.js"></script>
+<script src="badges.js"></script>
 <script src="three3d.js"></script>
 <script src="write.js"></script>
 <script src="voice.js"></script>
@@ -470,6 +471,9 @@ canvas.r3d { display: block; }
 .bdg.ok { color: #1b1d45; }
 .bdg.ok .bic { color: #23266b; background: radial-gradient(circle at 35% 30%, #fff6c8, #ffd23f 60%, #e0b400); box-shadow: 0 4px 0 #b88d00, inset 0 -4px 6px #0002; }
 .bdg.ok small { color: #55587f; }
+.bdg .bart { display: block; height: 82px; margin-bottom: 2px; }
+.bdg .bart svg { display: block; overflow: visible; }
+.bdg.ok .bart svg { filter: drop-shadow(0 3px 4px #1d206333); }
 .lprog { display: flex; flex-direction: column; gap: 8px; }
 .lp { background: var(--card); border-radius: 18px; padding: 10px 12px; display: flex; gap: 12px; align-items: center; box-shadow: 0 4px 0 #d5d7ee; }
 .lp .num { width: 40px; height: 40px; border-radius: 50%; background: var(--locked); display: grid; place-items: center; font-weight: 800; flex: none; }
@@ -2198,18 +2202,18 @@ function achieveStats() {
   const lv = levelsDone(), hwOk = hwList().filter(hwDone).length, days = (P.days || []).length;
   const perfects = lessons.filter(l => l.best >= 10).length;
   // الأوسمة في مجموعات، وتزيد تلقائياً مع كل درس جديد
-  const B = (g, ic, t, d, ok, have, need) => ({ g, ic, t, d, ok, have, need });
+  const B = (g, art, arg, t, d, ok, have, need) => ({ g, art, arg, t, d, ok, have, need });
   const badges = [
-    B("البداية", "check", "الخطوة الأولى", "أنهيت أول مرحلة", stagesDone >= 1),
-    B("البداية", "listen", "أذن صاغية", "فزت في أول لعبة", games >= 1),
-    B("البداية", "medal", "الشهادة الأولى", "نجحت في أول اختبار", passed >= 1),
-    ...LESSONS.map((name, i) => B("الدروس", i + 1 <= AVAILABLE ? "medal" : "lock", "بطل الدرس " + ORDINALS[i], name, lessonPassed(i + 1))),
-    ...Certificate.LEVELS.map(V => B("المستويات", "trophy", "ختم المستوى " + ORDINALS[V.n - 1], V.title, lv.some(x => x.n === V.n))),
-    ...[5, 10, 20, 30, 45].map(n => B("النجوم", "star", n + " نجمة", "اجمع " + n + " نجمة من الاختبارات", stars >= n, stars, n)),
-    ...[1, 3, 5, 10].map(n => B("العلامة الكاملة", "star", n === 1 ? "العلامة الكاملة" : "كامل × " + n, n === 1 ? "10 من 10 في اختبار" : "10 من 10 في " + n + " اختبارات", perfects >= n, perfects, n)),
-    ...[1, 5, 10, 20].map(n => B("الألعاب", "balloon", n === 1 ? "اللاعب الصغير" : "فزت في " + n + " ألعاب", n === 1 ? "فزت في أول لعبة" : "أنهِ " + n + " ألعاب", games >= n, games, n)),
-    ...[1, 3, 5].map(n => B("الواجبات", "task", n === 1 ? "التلميذ المجتهد" : n + " واجبات", n === 1 ? "أنجزت واجباً من معلمك" : "أنجزت " + n + " واجبات", hwOk >= n, hwOk, n)),
-    ...[3, 7, 15, 30].map(n => B("المواظبة", "play", n + " أيام", "تدرّبت في " + n + " أيام مختلفة", days >= n, days, n))
+    B("البداية", "step", 0, "الخطوة الأولى", "أنهيت أول مرحلة", stagesDone >= 1),
+    B("البداية", "ear", 0, "أذن صاغية", "فزت في أول لعبة", games >= 1),
+    B("البداية", "scroll", 0, "الشهادة الأولى", "نجحت في أول اختبار", passed >= 1),
+    ...LESSONS.map((name, i) => B("الدروس", "glyph", Badges.LESSON_GLYPHS[i], "بطل الدرس " + ORDINALS[i], name, lessonPassed(i + 1))),
+    ...Certificate.LEVELS.map(V => B("المستويات", "rehal", V.n, "ختم المستوى " + ORDINALS[V.n - 1], V.title, lv.some(x => x.n === V.n))),
+    ...[5, 10, 20, 30, 45].map(n => B("النجوم", "stars", n, n + " نجمة", "اجمع " + n + " نجمة من الاختبارات", stars >= n, stars, n)),
+    ...[1, 3, 5, 10].map(n => B("العلامة الكاملة", "perfect", n, n === 1 ? "العلامة الكاملة" : "كامل × " + n, n === 1 ? "10 من 10 في اختبار" : "10 من 10 في " + n + " اختبارات", perfects >= n, perfects, n)),
+    ...[1, 5, 10, 20].map((n, i) => B("الألعاب", "puzzle", i + 1, n === 1 ? "اللاعب الصغير" : "فزت في " + n + " ألعاب", n === 1 ? "فزت في أول لعبة" : "أنهِ " + n + " ألعاب", games >= n, games, n)),
+    ...[1, 3, 5].map(n => B("الواجبات", "task", n, n === 1 ? "التلميذ المجتهد" : n + " واجبات", n === 1 ? "أنجزت واجباً من معلمك" : "أنجزت " + n + " واجبات", hwOk >= n, hwOk, n)),
+    ...[3, 7, 15, 30].map(n => B("المواظبة", "lantern", n, n + " أيام", "تدرّبت في " + n + " أيام مختلفة", days >= n, days, n))
   ];
   if (TEACHER) badges.forEach(b => b.ok = true);
   return { stars, steps, stepsAll, passed, lessons, lv, badges, certs: (TEACHER ? AVAILABLE : passed) + lv.length };
@@ -2228,8 +2232,8 @@ function Achieve() {
   html += `<h2 class="achh">الأوسمة <span class="cnt">${got} من ${A.badges.length}</span></h2>`;
   [...new Set(A.badges.map(b => b.g))].forEach(g => {
     const bs = A.badges.filter(b => b.g === g);
-    html += `<h3 class="bgrp">${g} <small>${bs.filter(b => b.ok).length}/${bs.length}</small>${bs.length > 3 ? `<span class="swipe">اسحب ←</span>` : ""}</h3><div class="badges">${bs.map(b => `<div class="bdg ${b.ok ? "ok" : ""}" title="${b.d}">
-      <span class="bic">${ic(b.ok ? b.ic : "lock")}</span><b>${b.t}</b><small>${b.d}</small>
+    html += `<h3 class="bgrp">${g} <small>${bs.filter(b => b.ok).length}/${bs.length}</small>${bs.length > 3 ? `<span class="swipe">اسحب ←</span>` : ""}</h3><div class="badges">${bs.map((b, i) => `<div class="bdg ${b.ok ? "ok" : ""}" title="${b.d}">
+      <span class="bart">${Badges.svg({ art: b.art, arg: b.arg, tier: g === "البداية" || g === "الدروس" ? "gold" : Badges.tierOf(i, bs.length), locked: !b.ok, size: 76 })}</span><b>${b.t}</b><small>${b.d}</small>
       ${!b.ok && b.need > 1 && b.have ? `<span class="achbar mini"><i style="width:${Math.min(100, Math.round(b.have / b.need * 100))}%"></i></span>` : ""}</div>`).join("")}</div>`;
   });
   html += `<h2 class="achh">الشهادات</h2>`;
