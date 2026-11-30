@@ -1457,6 +1457,8 @@ function render() {
   drawTrails();
   mount3d();
   if (screen.name === "home" && !TEACHER) loadBoard();
+  // رقم على أيقونة الموقع المثبّت: التمارين الباقية من هدف اليوم
+  try { if (navigator.setAppBadge) { const left = P && !TEACHER ? Math.max(0, goalOf() - todayN()) : 0; left ? navigator.setAppBadge(left).catch(() => {}) : navigator.clearAppBadge().catch(() => {}); } } catch (e) {}
   if (window.FX) { if (screen.name === "achieve") { $app.querySelectorAll(".achstats b").forEach(FX.ticker); FX.bars($app); } if ($app.querySelector(".res3d")) setTimeout(FX.confetti, 350); }
   maybeIntro();
 }
