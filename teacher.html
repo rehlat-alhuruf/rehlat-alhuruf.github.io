@@ -737,7 +737,7 @@ function teachersTab() {
     <p class="muted" style="margin:0">كلمات المرور تُحفظ مشفّرة، فلا يستطيع أحد قراءتها من الجدول. إن نسيها المعلم ضع له كلمة جديدة من هنا، أو يستعيدها ببريده.</p>
     <div class="field"><label>حلقاته</label>
       <div class="checks">${G.length ? G.map(g => `<label><input type="checkbox" name="tg" value="${esc(g)}" ${cur && cur.groups.includes(g) ? "checked" : ""}> ${esc(g)}</label>`).join("") : `<span class="muted">لا توجد حلقات بعد.</span>`}</div>
-      <input id="tnewg" maxlength="40" placeholder="أو أنشئ حلقة جديدة له: اكتب اسمها هنا">
+      <input id="tnewg" maxlength="40" list="sahaba" placeholder="أو أنشئ حلقة جديدة له: اختر اسم صحابي"><datalist id="sahaba"><option value="حلقة أبي بكر الصديق"><option value="حلقة عمر بن الخطاب"><option value="حلقة عثمان بن عفان"><option value="حلقة علي بن أبي طالب"><option value="حلقة طلحة بن عبيد الله"><option value="حلقة الزبير بن العوام"><option value="حلقة عبد الرحمن بن عوف"><option value="حلقة سعد بن أبي وقاص"><option value="حلقة سعيد بن زيد"><option value="حلقة أبي عبيدة بن الجراح"><option value="حلقة بلال بن رباح"><option value="حلقة مصعب بن عمير"><option value="حلقة معاذ بن جبل"><option value="حلقة أبي بن كعب"><option value="حلقة زيد بن ثابت"><option value="حلقة عبد الله بن مسعود"><option value="حلقة عبد الله بن عباس"><option value="حلقة خالد بن الوليد"><option value="حلقة حمزة بن عبد المطلب"><option value="حلقة سلمان الفارسي"><option value="حلقة أنس بن مالك"><option value="حلقة أبي هريرة"></datalist>
     </div>
     ${data.me.main ? `<label class="checks" style="font-weight:600"><label><input type="checkbox" id="tadm" ${cur && cur.admin ? "checked" : ""}> مدير مساعد (يرى كل الحلقات ويعدّل، ولا يحذف)</label></label>` : ""}
     <div class="actions" style="margin:0"><button class="btn" type="submit">${cur ? "حفظ التعديل" : "➕ إضافة المعلم"}</button>${cur ? `<button class="btn ghost" type="button" id="tcancel">إلغاء</button>` : ""}</div>
@@ -794,7 +794,7 @@ function groupsTab() {
   const cur = UI.editG ? G.find(g => g.name === UI.editG) : null;
   return `<form class="panel stack" id="gform" autocomplete="off">
     <h2>${cur ? "تعديل حلقة: " + esc(cur.name) : "إنشاء حلقة"}</h2>
-    <div class="field"><label for="gname">اسم الحلقة</label><input id="gname" maxlength="40" value="${esc(cur ? cur.name : "")}" placeholder="مثال: حلقة الفجر" required></div>
+    <div class="field"><label for="gname">اسم الحلقة</label><input id="gname" maxlength="40" value="${esc(cur ? cur.name : "")}" list="sahaba" placeholder="مثال: حلقة أبي بكر الصديق" required><datalist id="sahaba"><option value="حلقة أبي بكر الصديق"><option value="حلقة عمر بن الخطاب"><option value="حلقة عثمان بن عفان"><option value="حلقة علي بن أبي طالب"><option value="حلقة طلحة بن عبيد الله"><option value="حلقة الزبير بن العوام"><option value="حلقة عبد الرحمن بن عوف"><option value="حلقة سعد بن أبي وقاص"><option value="حلقة سعيد بن زيد"><option value="حلقة أبي عبيدة بن الجراح"><option value="حلقة بلال بن رباح"><option value="حلقة مصعب بن عمير"><option value="حلقة معاذ بن جبل"><option value="حلقة أبي بن كعب"><option value="حلقة زيد بن ثابت"><option value="حلقة عبد الله بن مسعود"><option value="حلقة عبد الله بن عباس"><option value="حلقة خالد بن الوليد"><option value="حلقة حمزة بن عبد المطلب"><option value="حلقة سلمان الفارسي"><option value="حلقة أنس بن مالك"><option value="حلقة أبي هريرة"></datalist></div>
     ${cur ? `<p class="muted" style="margin:0">تغيير الاسم يشمل كل طلاب الحلقة (${cur.students}).</p>` : ""}
     <div class="field"><label>معلم الحلقة</label>
       <div class="checks">${T.length ? T.map(t => `<label><input type="checkbox" name="gt" value="${esc(t.user)}" ${cur && cur.teachers.includes(t.user) ? "checked" : ""}> ${esc(t.name)}</label>`).join("") : `<span class="muted">أضف المعلمين أولاً من تبويب «المعلمون».</span>`}</div></div>
@@ -868,7 +868,7 @@ async function readImportFile(file) {
 }
 async function downloadTemplate() {
   const X = await loadXlsx();
-  const ws = X.utils.aoa_to_sheet([["الاسم", "اسم المستخدم", "الحلقة"], ["يوسف أحمد", "", ""], ["مريم سالم", "مريم", ""], ["عمر خالد", "", "حلقة الفجر"]]);
+  const ws = X.utils.aoa_to_sheet([["الاسم", "اسم المستخدم", "الحلقة"], ["يوسف أحمد", "", ""], ["مريم سالم", "مريم", ""], ["عمر خالد", "", "حلقة أبي بكر الصديق"]]);
   ws["!cols"] = [{ wch: 28 }, { wch: 18 }, { wch: 20 }];
   const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, "الطلاب");
   X.writeFile(wb, "نموذج-استيراد-الطلاب.xlsx");
@@ -888,7 +888,7 @@ function importPanel(groupOpts) {
     </div>
     ${UI.impFile ? `<p class="ok" style="margin:0">📄 ${esc(UI.impFile.name)}: ${list.length} طالب <button class="btn ghost small" type="button" id="impclear">✕ ملف آخر</button></p>` : ""}
     ${UI.impFile ? "" : `<details class="paste" ${UI.impText ? "open" : ""}><summary>أو الصق القائمة نصاً</summary>
-      <textarea id="imptext" rows="6" placeholder="كل سطر طالب. مثال:&#10;يوسف أحمد&#10;مريم سالم، مريم&#10;عمر خالد، عمر، حلقة الفجر">${esc(UI.impText || "")}</textarea></details>`}
+      <textarea id="imptext" rows="6" placeholder="كل سطر طالب. مثال:&#10;يوسف أحمد&#10;مريم سالم، مريم&#10;عمر خالد، عمر، حلقة أبي بكر الصديق">${esc(UI.impText || "")}</textarea></details>`}
     <div class="row r2" style="grid-template-columns:auto 1fr auto;align-items:center"><label for="impg">الحلقة لمن لم تُكتب حلقته:</label><select id="impg">${groupOpts(UI.impG != null ? UI.impG : UI.grp)}</select>
       <button class="btn" id="doimp" ${list.length ? "" : "disabled"}>➕ استيراد ${list.length} طالب</button></div>`}
     ${list.length && !res ? `<div class="tablebox"><table><thead><tr><th>#</th><th>الاسم</th><th>اسم المستخدم المطلوب</th><th>الحلقة</th><th></th></tr></thead><tbody>

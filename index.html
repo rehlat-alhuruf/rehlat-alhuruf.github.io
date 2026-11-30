@@ -17,6 +17,7 @@
 <script src="icons.js"></script>
 <script src="badges.js"></script>
 <script src="fx.js"></script>
+<script>document.addEventListener("DOMContentLoaded",()=>document.body.insertAdjacentHTML("beforeend",'<datalist id="sahaba"><option value="حلقة أبي بكر الصديق"><option value="حلقة عمر بن الخطاب"><option value="حلقة عثمان بن عفان"><option value="حلقة علي بن أبي طالب"><option value="حلقة طلحة بن عبيد الله"><option value="حلقة الزبير بن العوام"><option value="حلقة عبد الرحمن بن عوف"><option value="حلقة سعد بن أبي وقاص"><option value="حلقة سعيد بن زيد"><option value="حلقة أبي عبيدة بن الجراح"><option value="حلقة بلال بن رباح"><option value="حلقة مصعب بن عمير"><option value="حلقة معاذ بن جبل"><option value="حلقة أبي بن كعب"><option value="حلقة زيد بن ثابت"><option value="حلقة عبد الله بن مسعود"><option value="حلقة عبد الله بن عباس"><option value="حلقة خالد بن الوليد"><option value="حلقة حمزة بن عبد المطلب"><option value="حلقة سلمان الفارسي"><option value="حلقة أنس بن مالك"><option value="حلقة أبي هريرة"></datalist>'))</script>
 <script src="three3d.js"></script>
 <script src="write.js"></script>
 <script src="voice.js"></script>
@@ -1540,7 +1541,7 @@ function refreshGroupField() {
   const gs = DB.groups || [];
   box.innerHTML = gs.length
     ? `<select id="sgroup"><option value="">— بدون حلقة —</option>${gs.map(g => `<option ${g === DB.lastGroup ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>`
-    : `<input id="sgroup" maxlength="40" placeholder="مثال: حلقة الفجر" value="${esc(DB.lastGroup || "")}">`;
+    : `<input id="sgroup" maxlength="40" list="sahaba" placeholder="مثال: حلقة أبي بكر الصديق" value="${esc(DB.lastGroup || "")}">`;
 }
 
 /* --- دخول المعلم (وضع الاستعراض) --- */
