@@ -1835,7 +1835,7 @@ function dayWidget() {
     <button class="dw goal" id="goalbtn" aria-label="هدفك اليوم ${n} من ${g}، اضغط لتغييره"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" class="rg"/>
       <circle cx="22" cy="22" r="18" class="rf" stroke-dasharray="${(C * n / g).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 22 22)"/></svg>
       <span><b>${n} / ${g}</b><small>${n >= g ? "أتممت هدفك ✓" : "هدفك اليوم"}</small></span></button></div>`;
-  if ("Notification" in window) h += `<div class="remindrow"><button class="linkbtn" id="remindbtn">${P.remind ? "🔔 التذكير اليومي مفعّل" : "🔕 ذكّرني يومياً إن لم أتمرّن"}</button>${P.remind ? `<button class="linkbtn" id="remindhour">الساعة ${P.remindHour || 17}:00 ✎</button>` : ""}</div>`;
+  if ("Notification" in window) h += `<div class="remindrow"><button class="linkbtn" id="remindbtn">${P.remind ? "🔔 التذكير اليومي مفعّل" : "🔕 ذكّرني يومياً إن لم أتمرّن"}</button>${P.remind ? `<button class="linkbtn" id="remindhour">الساعة ${P.remindHour || 17}:00 ✎</button>` : ""}${Date.now() < TEST_NOTIF_UNTIL ? `<button class="linkbtn" id="testnotif">🧪 إشعار تجريبي</button>` : ""}</div>`;
   if (miss) h += `<button class="reviewcard" id="reviewbtn"><span class="rvic">${ic("listen")}</span><span class="tx"><b>راجع حروفك</b><small>${miss} ${miss === 1 ? "حرف" : miss === 2 ? "حرفان" : "حروف"} أخطأت فيها، تمرين قصير</small></span><span class="goarrow">ابدأ ⬅</span></button>`;
   giftsWaiting().forEach(V => { h += `<button class="giftcard" data-gift="${V.n}"><span class="gbox">🎁</span><span class="tx"><b>صندوق هدية!</b><small>ختمت المستوى ${ORDINALS[V.n - 1]}. اضغط لتفتحه</small></span></button>`; });
   return h + boardHTML();
@@ -1881,6 +1881,18 @@ async function saveRemindState() {
     if (o.notified) st.notified = o.notified;
     await c.put("/__state", new Response(JSON.stringify(st), { headers: { "Content-Type": "application/json" } }));
   } catch (e) {}
+}
+// زر الإشعار التجريبي: مؤقت، يختفي وحده بعد 2 ديسمبر 2026
+const TEST_NOTIF_UNTIL = Date.parse("2026-12-03T00:00:00");
+async function testNotif() {
+  if (!("Notification" in window)) return toast("هذا المتصفح لا يدعم الإشعارات");
+  if ((await Notification.requestPermission()) !== "granted") return toast("لم يُسمح بالإشعارات. فعّلها من إعدادات المتصفح للموقع");
+  toast("🧪 سيصلك إشعار تجريبي بعد 5 ثوانٍ. يمكنك إغلاق الموقع الآن");
+  setTimeout(async () => {
+    const s = streakOf(), body = `يا ${firstWord(P.name) || "بطل"}، هذا إشعار تجريبي. سلسلتك: ${s} ${s === 1 ? "يوم" : s === 2 ? "يومان" : "أيام"} 🏮`;
+    try { const reg = await navigator.serviceWorker.ready; await reg.showNotification("رحلة الحروف", { body, icon: "icons/rehla-192.png", badge: "icons/rehla-192.png", tag: "test", lang: "ar", dir: "rtl" }); }
+    catch (e) { try { new Notification("رحلة الحروف", { body, icon: "icons/rehla-192.png" }); } catch (x) { toast("تعذّر إظهار الإشعار على هذا الجهاز"); } }
+  }, 5000);
 }
 async function toggleRemind() {
   if (P.remind) { P.remind = false; save(); saveRemindState(); toast("أُوقف التذكير اليومي"); return render(); }
@@ -2615,6 +2627,7 @@ $app.addEventListener("click", (e) => {
   if (e.target.closest("#goalbtn")) { const G = [2, 3, 5]; P.goal = G[(G.indexOf(goalOf()) + 1) % G.length]; P.goalAt = Date.now(); save(); syncUp(); toast("🎯 هدفك اليومي: " + P.goal + " تمارين"); return render(); }
   if (e.target.closest("#reviewbtn")) return startReview();
   if (e.target.closest("#remindbtn")) return toggleRemind();
+  if (e.target.closest("#testnotif")) return testNotif();
   if (e.target.closest("#remindhour")) { const H = [15, 16, 17, 18, 19, 20, 21]; P.remindHour = H[(H.indexOf(P.remindHour || 17) + 1) % H.length]; save(); saveRemindState(); toast("🔔 وقت التذكير: الساعة " + P.remindHour + ":00"); return render(); }
   const gf = e.target.closest("[data-gift]"); if (gf) return openGift(+gf.dataset.gift);
   const sc = e.target.closest("[data-scroll]");
