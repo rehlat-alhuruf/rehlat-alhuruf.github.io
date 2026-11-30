@@ -498,6 +498,13 @@ html[data-page="index"] body.scene .bar { position: relative; }
 .mesum .hot .ic { color: #c2213d; } .mesum .goarrow { margin-inline-start: auto; color: #595c85; font-size: .9rem; }
 .mecard { background: var(--ink-navy, #1d2063); color: #fff; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
 .mecard small { color: #c9cbef; } .mecard b { font-size: 1.15rem; } .mecard .achbar { display: block; height: 8px; background: #ffffff2e; border-radius: 9px; overflow: hidden; } .mecard .achbar i { display: block; height: 100%; background: #ffd23f; border-radius: 9px; }
+.roletabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #eef0f9; border-radius: 16px; padding: 5px; margin-bottom: 14px; max-width: 560px; margin-inline: auto; width: 100%; }
+.roletabs button { display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 12px; padding: 12px 8px; font: inherit; font-weight: 700; color: #595c85; background: transparent; cursor: pointer; }
+.roletabs button[aria-selected="true"] { background: #fff; color: #1d2063; box-shadow: 0 2px 0 #dfe1f0; }
+.roletabs .ic { width: 22px; height: 22px; }
+.adultf { max-width: 560px; margin-inline: auto; } .adultf .alinks { margin: 2px 0; } .adultf .alinks a { color: #1d2063; font-weight: 700; }
+.rolepick[hidden] { display: none; }
+.rolepick { display: flex; flex-direction: column; gap: 8px; background: #fff2bd; border-radius: 14px; padding: 12px; } .rolepick p { margin: 0; font-weight: 700; }
 .remindrow { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; font-size: .9rem; margin-top: -2px; }
 .dw.goal { cursor: pointer; } .dw.goal svg { width: 44px; height: 44px; } .dw .rg { fill: none; stroke: #eef0f9; stroke-width: 6; } .dw .rf { fill: none; stroke: #1b8456; stroke-width: 6; stroke-linecap: round; transition: stroke-dasharray .8s; }
 .reviewcard, .giftcard { display: flex; align-items: center; gap: 12px; width: 100%; border-radius: 18px; padding: 12px 14px; font: inherit; text-align: start; cursor: pointer; }
@@ -1493,11 +1500,67 @@ function render() {
   maybeIntro();
 }
 
+// الدخول الموحّد للكبار: البريد وكلمة المرور، والسجل يخبرنا بالدور (معلم، مدير، وليّ أمر)
+if (/^#(adult|student)$/.test(location.hash)) { DB.loginRole = location.hash.slice(1); try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
+function bindAdultLogin() {
+  const f = document.getElementById("adultf"), err = document.getElementById("aerr"), pick = document.getElementById("rolepick");
+  const tl = document.getElementById("tlogin"); if (tl) tl.onclick = () => go("tlogin");
+  let creds = null;
+  const goTo = (to) => {
+    try {
+      if (to === "teacher") sessionStorage.setItem("teacher-cred", JSON.stringify({ user: creds.login, pass: creds.pass }));
+      else { sessionStorage.setItem("parent-cred", JSON.stringify({ login: creds.login, pass: creds.pass })); if (creds.remember) localStorage.setItem("parent-cred", JSON.stringify({ login: creds.login, pass: creds.pass })); }
+    } catch (e) {}
+    location.href = to === "teacher" ? "teacher.html" : "parent.html";
+  };
+  pick.querySelectorAll("[data-to]").forEach(b => b.onclick = () => goTo(b.dataset.to));
+  f.onsubmit = async (e) => {
+    e.preventDefault(); err.hidden = true;
+    const login = document.getElementById("aemail").value.trim(), pass = document.getElementById("apass").value;
+    if (!login || !pass) { err.textContent = "اكتب البريد وكلمة المرور."; err.hidden = false; return; }
+    const btn = document.getElementById("asubmit"); btn.disabled = true; btn.textContent = "جارٍ الدخول…";
+    try {
+      const j = await postApi({ action: "auth.who", login, pass });
+      btn.disabled = false; btn.textContent = "دخول";
+      if (j.error) { err.textContent = j.error === "rate_limited" ? "محاولات كثيرة. انتظر عشر دقائق ثم حاول." : j.error === "unknown_action" || j.error === "bad_action" ? "كود السجل يحتاج تحديثاً (الإصدار 16)." : "البريد أو كلمة المرور غير صحيحة."; err.hidden = false; return; }
+      creds = { login, pass, remember: document.getElementById("aremember").checked };
+      const R = j.roles || [], staff = R.includes("admin") || R.includes("teacher"), par = R.includes("parent");
+      if (!staff && !par && R.includes("pending")) { err.textContent = "حسابك كمعلم بانتظار موافقة المدير. سيصلك بريد عند القبول."; err.hidden = false; return; }
+      if (staff && par) { pick.hidden = false; btn.hidden = true; return; }
+      goTo(staff ? "teacher" : "parent");
+    } catch (x) { btn.disabled = false; btn.textContent = "دخول"; err.textContent = "تعذّر الاتصال بالسجل. تحقّق من الإنترنت وحاول مرة أخرى."; err.hidden = false; }
+  };
+}
 function Login() {
   const list = Object.values(DB.students).filter(k => !k.temp).sort((a, b) => (b.seen || 0) - (a.seen || 0));
   const rm = screen.remove && DB.students[screen.remove];
   let html = bar("رحلة الحروف", P && !TEACHER ? "home" : null, `<button class="icon-btn" id="lang" aria-label="لغة الإرشاد">${ic("globe")}</button>`);
-  html += offlineNote() + hint("login") + `<div class="logingrid"><div class="lside">`;
+  const role = DB.loginRole === "adult" ? "adult" : "student";
+  html += offlineNote() + `<div class="roletabs" role="tablist" aria-label="من يدخل؟">
+    <button role="tab" data-role="student" aria-selected="${role === "student"}">${ic("child")} طالب</button>
+    <button role="tab" data-role="adult" aria-selected="${role === "adult"}">${ic("teacher")} معلم أو وليّ أمر</button></div>`;
+  if (role === "adult") {
+    html += `<form class="newkid adultf" id="adultf" autocomplete="on">
+      <h2 class="formhead">دخول المعلم ووليّ الأمر</h2>
+      <label for="aemail">البريد الإلكتروني</label>
+      <input id="aemail" type="text" inputmode="email" autocomplete="username" dir="ltr" autocapitalize="off" spellcheck="false" placeholder="name@example.com">
+      <label for="apass">كلمة المرور</label>
+      <input id="apass" type="password" autocomplete="current-password" dir="ltr">
+      <label class="remember"><input type="checkbox" id="aremember"> تذكّرني على هذا الجهاز <small>(لجهازك الخاص فقط)</small></label>
+      <p class="formerr" id="aerr" hidden></p>
+      <div class="rolepick" id="rolepick" hidden><p>لك أكثر من دور. إلى أين تريد الدخول؟</p>
+        <button type="button" class="go" data-to="teacher">${ic("teacher")} سجل المعلم</button><button type="button" class="go gold" data-to="parent">${ic("family")} صفحة وليّ الأمر</button></div>
+      <button class="go" type="submit" id="asubmit">دخول</button>
+      <p class="note alinks"><a href="teacher.html#forgot">نسيت كلمة المرور؟</a></p>
+      <p class="note alinks">ليس لك حساب؟ <a href="parent.html#signup">أنشئ حساب وليّ أمر</a> · <a href="teacher.html#signup">سجّل كمعلم</a></p>
+      <p class="note alinks"><button type="button" class="linkbtn" id="tlogin">استعراض الدروس كمعلم</button></p>
+      <p class="note">المدير يدخل باسم المستخدم بدل البريد.</p>
+    </form>` + credit(true);
+    $app.innerHTML = html;
+    bindAdultLogin();
+    return;
+  }
+  html += hint("login") + `<div class="logingrid"><div class="lside">`;
   html += `<div class="hero"><img class="mark" src="icons/rehla.svg" alt="" width="64" height="64"><p><b>من سيتعلم الآن؟</b><br>${list.length ? "اختر اسمك، أو ادخل باسم المستخدم." : "ادخل باسم المستخدم الذي أعطاك إياه معلمك."}</p></div>`;
   if (list.length) {
     html += `<div class="kids">${list.map((k, n) => `<div class="kidwrap">
@@ -1530,9 +1593,8 @@ function Login() {
       <button class="go" type="submit">دخول ⬅</button>
       <p class="note">اسم المستخدم يعطيك إياه معلمك، وهو مكتوب في بطاقة الدخول. يمكنك أيضاً مسح رمز QR الذي في البطاقة.</p>
     </form>`;
-  html += `<p class="note">ليس عندك اسم مستخدم؟ يسجّلك معلم الحلقة أو المدير، ثم يعطيك بطاقة الدخول.</p>
-    ${teacherSession() ? `<a class="go small ghost backbtn" href="teacher.html">↩ العودة إلى سجل المعلم</a>` : `<button class="linkbtn" id="tlogin">👩‍🏫 دخول المعلم</button>`}
-    <a class="linkbtn" href="parent.html">👨‍👩‍👧 صفحة أولياء الأمور</a>
+  html += `<p class="note">ليس عندك اسم مستخدم؟ يسجّلك معلم حلقتك، أو يُنشئ لك وليّ أمرك حساباً من صفحته.</p>
+    ${teacherSession() ? `<a class="go small ghost backbtn" href="teacher.html">↩ العودة إلى سجل المعلم</a>` : ""}
     </div></div>` + credit(true);
   $app.innerHTML = html;
   const tl = document.getElementById("tlogin"); if (tl) tl.onclick = () => go("tlogin");
@@ -2668,6 +2730,7 @@ $app.addEventListener("click", (e) => {
   if (mm && !mb && !e.target.closest("#moremenu")) { mm.hidden = true; }
   if (mb && mm) { mm.hidden = !mm.hidden; mb.setAttribute("aria-expanded", String(!mm.hidden)); return; }
   if (e.target.closest("#story")) return showIntro();
+  const rt = e.target.closest("[data-role]"); if (rt && screen.name === "login") { DB.loginRole = rt.dataset.role; save(); return render(); }
   if (e.target.closest("#goalbtn")) { const G = [2, 3, 5]; P.goal = G[(G.indexOf(goalOf()) + 1) % G.length]; P.goalAt = Date.now(); save(); syncUp(); toast("🎯 هدفك اليومي: " + P.goal + " تمارين"); return render(); }
   if (e.target.closest("#reviewbtn")) return startReview();
   if (e.target.closest("#remindbtn")) return toggleRemind();

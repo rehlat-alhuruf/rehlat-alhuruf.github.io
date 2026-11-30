@@ -201,7 +201,7 @@ function weekBoardPanel(scope) {
   }).join("")}</div></div>`;
 }
 const passedList = (s) => LESSONS_T.filter(L => lessonOf(s, L.n).best >= 8).map(L => L.n);
-const NEED_VERSION = 15;
+const NEED_VERSION = 16;
 // عدد الخطوات المنجزة في درس (المراحل + اللعبتان + الاختبار)
 function stepsDone(s, L) {
   const x = lessonOf(s, L.n);
@@ -386,6 +386,7 @@ function render() {
 
 const credit = () => `<footer class="credit"><span>من إنشاء م. كريم عادل اللوح</span><span dir="ltr">Created by Eng. Kareem Adel Allouh</span><a href="about.html">عن الموقع · About</a> <a href="privacy.html">سياسة الخصوصية</a></footer>`;
 const AUTH = { mode: "login", email: "", login: "", msg: "", user: "" };
+if (/^#(signup|forgot)$/.test(location.hash)) AUTH.mode = location.hash.slice(1);
 function renderLogin() {
   const m = AUTH.mode, err = loginErr || AUTH.err || "";
   const links = `<div class="authlinks">

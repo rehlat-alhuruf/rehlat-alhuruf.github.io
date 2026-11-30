@@ -121,7 +121,7 @@ const ERR = {
   too_many: "لديك طلبات كثيرة بانتظار المعلم. انتظر حتى يقرّها.",
   rate_limited: "محاولات كثيرة في وقت قصير. انتظر بضع دقائق ثم حاول.",
   server_error: "حدث خطأ في السجل. حاول بعد قليل.",
-  unknown_action: "صفحة أولياء الأمور تحتاج تحديث السجل (الإصدار 13). أخبر إدارة الموقع.",
+  unknown_action: "صفحة أولياء الأمور تحتاج تحديث السجل (الإصدار 16). أخبر إدارة الموقع.",
   network: "تعذّر الاتصال. تأكد من الإنترنت ثم حاول."
 };
 const errText = (e) => ERR[e] || ("خطأ: " + e);
@@ -129,6 +129,7 @@ const KEY = "parent-cred";
 let cred = null;
 try { cred = JSON.parse(sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || "null"); } catch (e) {}
 const S = { mode: "login", email: "", login: "", msg: "", err: "", data: null, add: "link", showPin: {}, settings: false };
+if (/^#(signup|forgot)$/.test(location.hash)) S.mode = location.hash.slice(1);
 
 async function post(body) {
   try { const r = await fetch(CFG.backendUrl, { method: "POST", body: JSON.stringify(body) }); return await r.json(); }
@@ -260,9 +261,9 @@ function renderHome() {
       <label for="kp">الرمز (4 أرقام)</label><input id="kp" inputmode="numeric" maxlength="4" pattern="[0-9٠-٩]{4}" dir="ltr" required class="codein">
       <button class="btn" type="submit">اربطه بحسابي</button><p id="linkmsg"></p></form>`
     : `<form id="reqf" class="card" style="box-shadow:none;padding:0">
-      <p class="muted">يصل طلبك إلى معلم الحلقة، وبعد قبوله يُسجَّل ابنك ويظهر هنا.</p>
+      <p class="muted">إن اخترت حلقة، يصل طلبك إلى معلمها ويُسجَّل ابنك بعد قبوله. وإن لم يكن له معلم، اختر «بلا حلقة» فيُنشأ حسابه فوراً.</p>
       <label for="rn">اسم الطالب الكامل</label><input id="rn" maxlength="40" required>
-      <label for="rg">الحلقة</label><select id="rg" required><option value="">— اختر الحلقة —</option>${(D.groups || []).map(g => `<option>${esc(g)}</option>`).join("")}</select>
+      <label for="rg">الحلقة</label><select id="rg" required><option value="">— اختر الحلقة —</option><option value="__solo">بلا حلقة: يتعلّم معي في البيت</option>${(D.groups || []).map(g => `<option>${esc(g)}</option>`).join("")}</select>
       <label for="ru">اسم المستخدم الذي يدخل به (بالعربية، اختياري)</label><input id="ru" maxlength="20" placeholder="مثال: أحمد" autocapitalize="off" spellcheck="false">
       <label for="rp">اختر له رمزاً من 4 أرقام</label><input id="rp" inputmode="numeric" maxlength="4" pattern="[0-9٠-٩]{4}" dir="ltr" required class="codein">
       <p class="muted">احفظ الرمز وعلّمه لابنك، فبه يدخل مع اسم المستخدم.</p>
@@ -294,6 +295,11 @@ function renderHome() {
     await reload(); flash("linkmsg", "رُبط " + j.name + " بحسابك ✓", true);
   }); };
   if ($("reqf")) $("reqf").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
+    if ($("rg").value === "__solo") {
+      const c = await call("parent.create", { name: $("rn").value.trim(), username: $("ru").value.trim(), pin: $("rp").value.trim() });
+      if (c.error) return flash("reqmsg", errText(c.error));
+      await reload(); return flash("reqmsg", "أُنشئ حساب " + c.name + " ✓ يدخل باسم المستخدم «" + c.username + "» والرمز " + c.pin + ".", true);
+    }
     const j = await call("parent.request", { name: $("rn").value.trim(), group: $("rg").value, username: $("ru").value.trim(), pin: $("rp").value.trim() });
     if (j.error) return flash("reqmsg", errText(j.error));
     await reload(); flash("reqmsg", "أُرسل الطلب إلى المعلم ✓ يصلك بريد عند قبوله.", true);

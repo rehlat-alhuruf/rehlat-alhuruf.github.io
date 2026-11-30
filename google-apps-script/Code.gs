@@ -12,7 +12,7 @@
 const ADMIN_USERNAME = "admin";
 const ADMIN_PASSWORD = "غير-هذه-الكلمة";
 
-const VERSION = 15;
+const VERSION = 16;
 const STUDENTS = "الطلاب";
 const EVENTS = "سجل النشاط";
 const TEACHERS = "المعلمون";
@@ -299,10 +299,24 @@ function mailTo_(to, subject, body) {
 }
 
 /* ---------- أوامر عامة (بلا دخول): التسجيل، استعادة كلمة المرور، دخول الطالب ---------- */
-const PUBLIC_ = { "signup.start": 1, "signup.verify": 1, "pw.forgot": 1, "pw.reset": 1, "student.login": 1 };
+const PUBLIC_ = { "auth.who": 1, "signup.start": 1, "signup.verify": 1, "pw.forgot": 1, "pw.reset": 1, "student.login": 1 };
 function publicCmd_(d) {
   const { st, te } = sheets_();
   switch (d.action) {
+    // الإصدار 16: دخول موحّد للكبار — يعرف هل البريد (أو اسم المستخدم) لمعلم أو مدير أو وليّ أمر أو أكثر من دور
+    case "auth.who": {
+      const login = String(d.login || "").trim(), pw = String(d.pass || ""), key = login.toLowerCase();
+      if (!login || !pw) return { error: "wrong_password" };
+      if (locked_(key)) return { error: "rate_limited" };
+      const roles = [], { te } = sheets_(), a = adminCred_();
+      if (login === a.user && checkPw_(a.pass, pw)) roles.push("admin");
+      const t = teachers_(te).find(x => x.user === login || (x.email && x.email === key));
+      if (t && checkPw_(t.pass, pw)) roles.push(isActive_(t) ? "teacher" : "pending");
+      const p = parents_().find(x => x.email === key || x.user.toLowerCase() === key);
+      if (p && checkPw_(p.pass, pw)) roles.push("parent");
+      if (!roles.length) { noteFail_(key); return { error: "wrong_password" }; }
+      return { ok: true, roles };
+    }
     case "signup.start": {
       const role = d.role === "parent" ? "parent" : "teacher";
       const name = clean_(d.name, 60), email = cleanEmail_(d.email), pass = String(d.pass || "");
@@ -435,6 +449,18 @@ function parentCmd_(d) {
       teachers_(te).filter(t => isActive_(t) && t.email && t.groups.indexOf(group) >= 0).forEach(t =>
         mailTo_(t.email, "طلب إضافة طالب — رحلة الحروف", "وليّ الأمر " + p.name + " يطلب إضافة ابنه «" + name + "» إلى حلقة «" + group + "».\n\nافتح سجل المعلم ← تبويب «📨 الطلبات» لقبوله أو رفضه.\nhttps://rehlat-alhuruf.github.io/teacher.html"));
       return { ok: true, id };
+    });
+    // الإصدار 16: طالب بلا معلم ولا حلقة — ينشئه وليّ أمره مباشرة، ويُنقل إلى حلقة لاحقاً إن انضم
+    case "parent.create": return withLock_(() => {
+      const name = clean_(d.name, 40), pin = cleanPin_(d.pin);
+      if (name.length < 2) return { error: "no_name" };
+      if (!/^\d{4}$/.test(pin)) return { error: "bad_pin" };
+      if (p.kids.length >= 6) return { error: "too_many" };
+      const { st, ev } = sheets_(), code = newCode_(st), u = pickUsername_(d.username || first_(name), takenMap_(st));
+      newRow_(st, code, name, "", u, pin);
+      ev.appendRow([new Date(), name, "", "أنشأه وليّ أمره " + p.name, "", "", "لم يبدأ بعد", code]);
+      setParentKids_(p, p.kids.concat(code).slice(-10));
+      return { ok: true, sid: code, username: u, pin, name };
     });
     case "parent.cancel": return withLock_(() => {
       const q = requests_().find(x => x.id === String(d.id) && x.pid === p.pid && x.status === REQ_WAIT);
