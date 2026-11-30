@@ -484,6 +484,7 @@ canvas.r3d { display: block; }
 .dw.lan .glow { fill: #dfe1f0; } .dw.lan.l1 .glow { fill: #fff2bd; } .dw.lan.l2 .glow { fill: #ffe066; } .dw.lan.l3 .glow { fill: #fff7cf; }
 .dw.lan.l2 svg, .dw.lan.l3 svg { filter: drop-shadow(0 0 6px #ffd23f); } .dw.lan.l3 svg { animation: lanGlow 1.8s ease-in-out infinite alternate; }
 @keyframes lanGlow { from { filter: drop-shadow(0 0 4px #ffd23f); } to { filter: drop-shadow(0 0 14px #ffd23f); } }
+.remindrow { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; font-size: .9rem; margin-top: -2px; }
 .dw.goal { cursor: pointer; } .dw.goal svg { width: 44px; height: 44px; } .dw .rg { fill: none; stroke: #eef0f9; stroke-width: 6; } .dw .rf { fill: none; stroke: #1b8456; stroke-width: 6; stroke-linecap: round; transition: stroke-dasharray .8s; }
 .reviewcard, .giftcard { display: flex; align-items: center; gap: 12px; width: 100%; border-radius: 18px; padding: 12px 14px; font: inherit; text-align: start; cursor: pointer; }
 .reviewcard { background: #fdecef; border: 1px solid #f6c6cf; color: #17193f; } .reviewcard .rvic { width: 44px; height: 44px; border-radius: 14px; background: #c2213d; color: #fff; display: grid; place-items: center; flex: none; }
@@ -1471,6 +1472,7 @@ function render() {
   drawTrails();
   mount3d();
   if (screen.name === "home" && !TEACHER) loadBoard();
+  if (P && !TEACHER && P.remind) saveRemindState();
   // رقم على أيقونة الموقع المثبّت: التمارين الباقية من هدف اليوم
   try { if (navigator.setAppBadge) { const left = P && !TEACHER ? Math.max(0, goalOf() - todayN()) : 0; left ? navigator.setAppBadge(left).catch(() => {}) : navigator.clearAppBadge().catch(() => {}); } } catch (e) {}
   if (window.FX) { if (screen.name === "achieve") { $app.querySelectorAll(".achstats b").forEach(FX.ticker); FX.bars($app); } if ($app.querySelector(".res3d")) setTimeout(FX.confetti, 350); }
@@ -1574,7 +1576,7 @@ function Login() {
 function enterStudent(s, keep) {
   const st = { id: String(s.sid), name: "", group: "", username: "", l1: blankL1(), seen: Date.now(), temp: !keep };
   // يبقى ما على هذا الجهاز من حالة اليوم (الهدف والعدّاد والسلسلة…) عند الدخول من جديد
-  const old = DB.students[st.id]; if (old) ["goal", "goalAt", "today", "days", "miss", "gifts", "champ", "wk", "lx"].forEach(k => { if (old[k] != null) st[k] = old[k]; });
+  const old = DB.students[st.id]; if (old) ["goal", "goalAt", "today", "days", "miss", "gifts", "champ", "wk", "lx", "remind", "remindHour"].forEach(k => { if (old[k] != null) st[k] = old[k]; });
   if (old && old.l1) st.l1 = old.l1;
   applyServer(st, s);
   DB.students[st.id] = st; DB.current = st.id; setSession(st.id); P = st; TEACHER = null; save();
@@ -1833,6 +1835,7 @@ function dayWidget() {
     <button class="dw goal" id="goalbtn" aria-label="هدفك اليوم ${n} من ${g}، اضغط لتغييره"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" class="rg"/>
       <circle cx="22" cy="22" r="18" class="rf" stroke-dasharray="${(C * n / g).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 22 22)"/></svg>
       <span><b>${n} / ${g}</b><small>${n >= g ? "أتممت هدفك ✓" : "هدفك اليوم"}</small></span></button></div>`;
+  if ("Notification" in window) h += `<div class="remindrow"><button class="linkbtn" id="remindbtn">${P.remind ? "🔔 التذكير اليومي مفعّل" : "🔕 ذكّرني يومياً إن لم أتمرّن"}</button>${P.remind ? `<button class="linkbtn" id="remindhour">الساعة ${P.remindHour || 17}:00 ✎</button>` : ""}</div>`;
   if (miss) h += `<button class="reviewcard" id="reviewbtn"><span class="rvic">${ic("listen")}</span><span class="tx"><b>راجع حروفك</b><small>${miss} ${miss === 1 ? "حرف" : miss === 2 ? "حرفان" : "حروف"} أخطأت فيها، تمرين قصير</small></span><span class="goarrow">ابدأ ⬅</span></button>`;
   giftsWaiting().forEach(V => { h += `<button class="giftcard" data-gift="${V.n}"><span class="gbox">🎁</span><span class="tx"><b>صندوق هدية!</b><small>ختمت المستوى ${ORDINALS[V.n - 1]}. اضغط لتفتحه</small></span></button>`; });
   return h + boardHTML();
@@ -1869,6 +1872,27 @@ async function loadBoard() {
   } catch (e) {}
 }
 
+// التذكير اليومي: إشعار في الوقت الذي يختاره الطالب إن لم يتمرّن (أندرويد مع الموقع المثبّت)
+async function saveRemindState() {
+  try {
+    if (!P || TEACHER || !("caches" in window)) return;
+    const st = { on: !!P.remind, hour: P.remindHour || 17, name: firstWord(P.name), streak: streakOf(), practiced: (P.days || []).includes(dayKey()) ? dayKey() : "" };
+    const c = await caches.open("rehlat-state"), old = await c.match("/__state"), o = old ? await old.json() : {};
+    if (o.notified) st.notified = o.notified;
+    await c.put("/__state", new Response(JSON.stringify(st), { headers: { "Content-Type": "application/json" } }));
+  } catch (e) {}
+}
+async function toggleRemind() {
+  if (P.remind) { P.remind = false; save(); saveRemindState(); toast("أُوقف التذكير اليومي"); return render(); }
+  if (!("Notification" in window)) return toast("هذا المتصفح لا يدعم الإشعارات");
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") return toast("لم يُسمح بالإشعارات. فعّلها من إعدادات المتصفح للموقع");
+  P.remind = true; P.remindHour = P.remindHour || 17; save(); await saveRemindState();
+  let periodic = false;
+  try { const reg = await navigator.serviceWorker.ready; if (reg.periodicSync) { await reg.periodicSync.register("daily-reminder", { minInterval: 3 * 3600 * 1000 }); periodic = true; } } catch (e) {}
+  toast(periodic ? "🔔 سيصلك تذكير يومي بعد الساعة " + P.remindHour + " إن لم تتمرّن" : "🔔 فُعّل التذكير. ليصل والموقع مغلق: ثبّت الموقع على الشاشة الرئيسية (أندرويد)");
+  render();
+}
 function Home() {
   let total = 0;
   for (let n = 1; n <= AVAILABLE; n++) total += starsFor(LP(n).best);
@@ -2590,6 +2614,8 @@ $app.addEventListener("click", (e) => {
   if (e.target.closest("#story")) return showIntro();
   if (e.target.closest("#goalbtn")) { const G = [2, 3, 5]; P.goal = G[(G.indexOf(goalOf()) + 1) % G.length]; P.goalAt = Date.now(); save(); syncUp(); toast("🎯 هدفك اليومي: " + P.goal + " تمارين"); return render(); }
   if (e.target.closest("#reviewbtn")) return startReview();
+  if (e.target.closest("#remindbtn")) return toggleRemind();
+  if (e.target.closest("#remindhour")) { const H = [15, 16, 17, 18, 19, 20, 21]; P.remindHour = H[(H.indexOf(P.remindHour || 17) + 1) % H.length]; save(); saveRemindState(); toast("🔔 وقت التذكير: الساعة " + P.remindHour + ":00"); return render(); }
   const gf = e.target.closest("[data-gift]"); if (gf) return openGift(+gf.dataset.gift);
   const sc = e.target.closest("[data-scroll]");
   if (sc) { const t = document.getElementById(sc.dataset.scroll) || $app.querySelector("." + sc.dataset.scroll); if (t) t.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); return; }

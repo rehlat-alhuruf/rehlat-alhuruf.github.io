@@ -1,6 +1,6 @@
 // يحفظ الموقع والأصوات والخطوط على الجهاز ليعمل دون إنترنت
 // من إنشاء م. كريم عادل اللوح
-const CACHE = "rehlat-v56";
+const CACHE = "rehlat-v57";
 const LETTER_IDS = "alif ba ta tha jim hha kha dal dhal ra zay sin shin sad dad tta dha ain ghain fa qaf kaf lam mim nun ha waw hamza ya".split(" ");
 const CORE = ["./", "index.html", "teacher.html", "about.html", "privacy.html", "parent.html", "cert.js", "intro.js", "write.js", "icons.js", "badges.js", "fx.js", "theme.css?v=49", "three3d.js", "vendor/three.min.js", "audio/cheer/great1.mp3", "audio/cheer/great2.mp3", "audio/cheer/great3.mp3", "audio/cheer/great4.mp3", "audio/cheer/again1.mp3", "audio/cheer/again2.mp3", "audio/cheer/pass.mp3", "audio/cheer/badge.mp3", "voice.js", "studio.html", "voices.html", "vendor/anime.umd.min.js", "config.js", "manifest.webmanifest",
   "favicon.ico", "icons/rehla-32.png", "icons/rehla.svg", "icons/rehla-192.png", "icons/rehla-512.png", "icons/rehla-touch.png", "icons/wordmark-light.svg", "icons/wordmark-dark.svg", "icons/mark-stamp.svg", "lessons-meta.js", "audio/intro/1.mp3", "audio/intro/2.mp3", "audio/intro/3b.mp3", "audio/intro/4.mp3", "audio/intro/5.mp3", "audio/intro/l-alif.mp3", "audio/intro/l-qaf.mp3", "audio/intro/l-ra.mp3", "audio/intro/l-hamza.mp3", "vendor/qrcode.js", "report.html",
@@ -47,4 +47,26 @@ self.addEventListener("fetch", e => {
     // الأصوات والخطوط والأيقونات: من الذاكرة أولاً
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => put(req, res))));
   }
+});
+
+/* ---------- التذكير اليومي (أندرويد، الموقع المثبّت): يستيقظ العامل مرة كل بضع ساعات
+   فإن جاء وقت التذكير ولم يتمرّن الطالب اليوم، يُظهر إشعاراً. الحالة تكتبها الصفحة في ذاكرة «rehlat-state». */
+async function remindCheck() {
+  try {
+    const c = await caches.open("rehlat-state"), r = await c.match("/__state"); if (!r) return;
+    const st = await r.json(); if (!st || !st.on) return;
+    const now = new Date(), today = now.toISOString().slice(0, 10);
+    if (st.practiced === today || st.notified === today || now.getHours() < (st.hour || 17)) return;
+    const s = st.streak || 0;
+    await self.registration.showNotification("رحلة الحروف", {
+      body: s > 0 ? `يا ${st.name || "بطل"}، لم تتمرّن اليوم بعد. حافظ على سلسلتك: ${s} ${s === 1 ? "يوم" : s === 2 ? "يومان" : "أيام"}! 🏮` : `يا ${st.name || "بطل"}، حان وقت تمرين اليوم. هيا نتمرّن! 🌟`,
+      icon: "icons/rehla-192.png", badge: "icons/rehla-192.png", tag: "daily", lang: "ar", dir: "rtl" });
+    st.notified = today; await c.put("/__state", new Response(JSON.stringify(st), { headers: { "Content-Type": "application/json" } }));
+  } catch (e) {}
+}
+self.addEventListener("periodicsync", e => { if (e.tag === "daily-reminder") e.waitUntil(remindCheck()); });
+self.addEventListener("message", e => { if (e.data === "remind-check") e.waitUntil ? e.waitUntil(remindCheck()) : remindCheck(); });
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => list.length ? list[0].focus() : self.clients.openWindow("./")));
 });
