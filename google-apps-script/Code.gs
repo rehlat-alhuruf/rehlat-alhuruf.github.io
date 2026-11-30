@@ -12,16 +12,16 @@
 const ADMIN_USERNAME = "admin";
 const ADMIN_PASSWORD = "غير-هذه-الكلمة";
 
-const VERSION = 12;
+const VERSION = 13;
 const STUDENTS = "الطلاب";
 const EVENTS = "سجل النشاط";
 const TEACHERS = "المعلمون";
 const GROUPS = "الحلقات";
 // العمود 1 معرّف داخلي ثابت، والعمود 11 اسم المستخدم الذي يدخل به الطالب
-const NCOL = 12;
-const STUDENT_HEADERS = ["المعرّف الداخلي", "الاسم", "الحلقة", "أين وصل", "نسبة الإنجاز %", "أفضل درجة في اختبار الدرس 1 (من 10)", "عدد محاولات الاختبار", "آخر نشاط", "عدد الأنشطة", "التفاصيل", "اسم المستخدم", "رمز تقرير ولي الأمر"];
+const NCOL = 13;
+const STUDENT_HEADERS = ["المعرّف الداخلي", "الاسم", "الحلقة", "أين وصل", "نسبة الإنجاز %", "أفضل درجة في اختبار الدرس 1 (من 10)", "عدد محاولات الاختبار", "آخر نشاط", "عدد الأنشطة", "التفاصيل", "اسم المستخدم", "رمز تقرير ولي الأمر", "رمز الدخول (4 أرقام)"];
 const EVENT_HEADERS = ["الوقت", "الاسم", "الحلقة", "النشاط", "الدرجة", "من", "أين وصل", "المعرّف الداخلي"];
-const TEACHER_HEADERS = ["اسم المستخدم", "كلمة المرور", "اسم المعلم", "الحلقات (افصل بينها بفاصلة)", "مدير؟ (نعم/لا)"];
+const TEACHER_HEADERS = ["اسم المستخدم", "كلمة المرور (مشفّرة)", "اسم المعلم", "الحلقات (افصل بينها بفاصلة)", "مدير؟ (نعم/لا)", "البريد", "الحالة", "تاريخ التسجيل"];
 const GROUP_HEADERS = ["اسم الحلقة"];
 const BLANK_DETAIL = () => ({ stages: [false, false, false, false], games: [false, false] });
 
@@ -53,6 +53,12 @@ function setup() {
   st.getRange(1, 1, 1, STUDENT_HEADERS.length).setValues([STUDENT_HEADERS]).setFontWeight("bold").setBackground("#d6ecdf");
   st.getRange("A:A").setNumberFormat("@");
   st.hideColumns(1); st.hideColumns(10); st.showColumns(11); st.hideColumns(12);
+  st.getRange("M:M").setNumberFormat("@");
+  te.getRange(1, 1, 1, TEACHER_HEADERS.length).setValues([TEACHER_HEADERS]).setFontWeight("bold").setBackground("#dbe7ff");
+  parentsSheet_(); requestsSheet_();
+  // الإصدار 13: تشفير كل كلمات المرور المكتوبة كما هي في ورقة المعلمين
+  const tr = teacherRows_(te);
+  tr.forEach((r, i) => { const pw = String(r[1] || "").trim(); if (r[0] && pw && !isHash_(pw)) te.getRange(i + 2, 2).setNumberFormat("@").setValue(hashPw_(pw)); });
   ev.getRange(1, 1, 1, EVENT_HEADERS.length).setValues([EVENT_HEADERS]);
   ev.getRange("H:H").setNumberFormat("@");
   te.getRange("A:B").setNumberFormat("@");
@@ -189,13 +195,291 @@ function withLock_(fn) {
   try { return fn(); } finally { lock.releaseLock(); }
 }
 
+
+/* =====================================================================
+   الإصدار 13: الحسابات — كلمات مرور مشفّرة، تسجيل المعلم (بموافقة المدير)،
+   حسابات أولياء الأمور، طلبات إضافة الطلاب، رمز دخول الطالب (4 أرقام)
+   ===================================================================== */
+const H_ITER = 150;
+function hashPw_(pw, salt) {
+  salt = salt || Utilities.getUuid().replace(/-/g, "").slice(0, 16);
+  let h = salt + "|" + pw;
+  for (let i = 0; i < H_ITER; i++) h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, h + pw, Utilities.Charset.UTF_8));
+  return "h1$" + salt + "$" + h;
+}
+const isHash_ = (v) => /^h1\$/.test(String(v || ""));
+function checkPw_(stored, pw) {
+  stored = String(stored || ""); pw = String(pw || "");
+  if (!stored || !pw) return false;
+  if (isHash_(stored)) return hashPw_(pw, stored.split("$")[1]) === stored;
+  return stored.trim() === pw.trim(); // كلمة قديمة غير مشفّرة (تُشفَّر عند أول دخول)
+}
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const cleanEmail_ = (e) => String(e || "").trim().toLowerCase().slice(0, 120);
+
+/* ---------- أولياء الأمور ---------- */
+const PARENTS = "أولياء الأمور";
+const PARENT_HEADERS = ["المعرّف", "اسم المستخدم", "كلمة المرور (مشفّرة)", "الاسم", "البريد", "الأبناء (المعرّفات الداخلية)", "التقرير الأسبوعي (نعم/لا)", "آخر اطلاع", "تاريخ التسجيل"];
+const parentsSheet_ = () => { const sh = extraSheet_(PARENTS, PARENT_HEADERS, "#ffe9f2"); sh.getRange("A:C").setNumberFormat("@"); sh.getRange("F:F").setNumberFormat("@"); return sh; };
+function parents_() {
+  const sh = parentsSheet_(), last = sh.getLastRow();
+  if (last < 2) return [];
+  return sh.getRange(2, 1, last - 1, 9).getValues().map((r, i) => ({ row: i + 2, pid: String(r[0]), user: String(r[1]), pass: String(r[2]), name: String(r[3]),
+    email: String(r[4]).toLowerCase(), kids: String(r[5] || "").split(",").map(x => x.trim()).filter(Boolean),
+    weekly: !/^(لا|no|0|false)$/i.test(String(r[6]).trim()), lastSeen: Number(r[7]) || 0, created: iso_(r[8]) })).filter(x => x.pid);
+}
+function parentAuth_(d) {
+  const login = String(d.login || "").trim().toLowerCase(), pw = String(d.pass || "");
+  if (!login || !pw) return null;
+  if (overLimit_("login", login)) throw new Error("rate_limited");
+  const p = parents_().find(x => x.email === login || x.user.toLowerCase() === login);
+  if (!p || !checkPw_(p.pass, pw)) return null;
+  return p;
+}
+const setParentKids_ = (p, kids) => parentsSheet_().getRange(p.row, 6).setNumberFormat("@").setValue(kids.join(","));
+
+/* ---------- طلبات إضافة طالب (من وليّ الأمر، يقرّها المعلم) ---------- */
+const REQUESTS = "طلبات الطلاب";
+const REQ_HEADERS = ["المعرّف", "الوقت", "وليّ الأمر (المعرّف)", "اسم وليّ الأمر", "بريد وليّ الأمر", "اسم الطالب", "الحلقة", "اسم المستخدم المطلوب", "الرمز (4 أرقام)", "الحالة", "قرّره", "المعرّف الداخلي للطالب"];
+const requestsSheet_ = () => { const sh = extraSheet_(REQUESTS, REQ_HEADERS, "#e8f6ff"); sh.getRange("A:A").setNumberFormat("@"); sh.getRange("I:I").setNumberFormat("@"); sh.getRange("L:L").setNumberFormat("@"); return sh; };
+function requests_() {
+  const sh = requestsSheet_(), last = sh.getLastRow();
+  if (last < 2) return [];
+  return sh.getRange(2, 1, last - 1, 12).getValues().map((r, i) => ({ row: i + 2, id: String(r[0]), ts: iso_(r[1]), pid: String(r[2]), parent: String(r[3]),
+    email: String(r[4]), name: String(r[5]), group: String(r[6]), username: String(r[7]), pin: String(r[8]), status: String(r[9]), by: String(r[10]), sid: String(r[11]) })).filter(x => x.id);
+}
+const REQ_WAIT = "بانتظار المعلم", REQ_OK = "مقبول", REQ_NO = "مرفوض";
+
+/* ---------- أسماء المستخدمين الإنجليزية للمعلمين وأولياء الأمور ---------- */
+function englishUser_(email, name, te) {
+  let base = String(email || "").split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (base.length < 3) base = "user";
+  if (!/^[a-z]/.test(base)) base = "u" + base;
+  base = base.slice(0, 16);
+  const taken = {};
+  teachers_(te).forEach(t => taken[t.user.toLowerCase()] = 1);
+  parents_().forEach(p => taken[p.user.toLowerCase()] = 1);
+  taken[adminCred_().user.toLowerCase()] = 1;
+  if (!taken[base]) return base;
+  for (let n = 2; n < 100000; n++) if (!taken[base + n]) return base + n;
+  throw new Error("no username");
+}
+function emailUsed_(email, te) {
+  return teachers_(te).some(t => t.email === email) || parents_().some(p => p.email === email);
+}
+
+/* ---------- رموز البريد (التسجيل واستعادة كلمة المرور) ---------- */
+function sendCode_(email, subject, intro) {
+  if (overLimit_("mail", email) || overLimit_("mailAll", "")) return { error: "rate_limited" };
+  if (MailApp.getRemainingDailyQuota() < 3) return { error: "mail_quota" };
+  const code = String(100000 + Math.floor(Math.random() * 900000));
+  MailApp.sendEmail({ to: email, name: "رحلة الحروف", subject,
+    body: intro + "\n\nرمزك: " + code + "\n\nالرمز صالح 15 دقيقة. إن لم تطلبه فتجاهل هذه الرسالة.\n\nرحلة الحروف · https://rehlat-alhuruf.github.io/" });
+  return { code };
+}
+const codeCache_ = () => CacheService.getScriptCache();
+function takeCode_(key, code) {
+  const c = codeCache_(), raw = c.get(key);
+  if (!raw) return { error: "code_expired" };
+  const v = JSON.parse(raw);
+  if (String(code || "").replace(/\D/g, "") !== v.code) {
+    v.tries = (v.tries || 0) + 1;
+    if (v.tries >= 5) { c.remove(key); return { error: "code_expired" }; }
+    c.put(key, JSON.stringify(v), 900);
+    return { error: "wrong_code" };
+  }
+  c.remove(key);
+  return { v };
+}
+function notifyOwner_(subject, body) {
+  try { MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), name: "رحلة الحروف", subject, body }); } catch (e) {}
+}
+function mailTo_(to, subject, body) {
+  try { if (to && MailApp.getRemainingDailyQuota() > 2) MailApp.sendEmail({ to, name: "رحلة الحروف", subject, body }); } catch (e) {}
+}
+
+/* ---------- أوامر عامة (بلا دخول): التسجيل، استعادة كلمة المرور، دخول الطالب ---------- */
+const PUBLIC_ = { "signup.start": 1, "signup.verify": 1, "pw.forgot": 1, "pw.reset": 1, "student.login": 1 };
+function publicCmd_(d) {
+  const { st, te } = sheets_();
+  switch (d.action) {
+    case "signup.start": {
+      const role = d.role === "parent" ? "parent" : "teacher";
+      const name = clean_(d.name, 60), email = cleanEmail_(d.email), pass = String(d.pass || "");
+      if (name.length < 2) return { error: "no_name" };
+      if (!EMAIL_RE.test(email)) return { error: "bad_email" };
+      if (pass.length < 6) return { error: "short_pass" };
+      if (emailUsed_(email, te)) return { error: "email_taken" };
+      const m = sendCode_(email, "رمز التسجيل في رحلة الحروف", "السلام عليكم " + name + "،\nلإكمال تسجيلك " + (role === "teacher" ? "معلماً" : "وليَّ أمر") + " في «رحلة الحروف» اكتب هذا الرمز في الموقع.");
+      if (m.error) return m;
+      codeCache_().put("su:" + email, JSON.stringify({ role, name, email, hash: hashPw_(pass), code: m.code, tries: 0 }), 900);
+      return { ok: true };
+    }
+    case "signup.verify": return withLock_(() => {
+      const email = cleanEmail_(d.email), r = takeCode_("su:" + email, d.code);
+      if (r.error) return r;
+      const v = r.v;
+      if (emailUsed_(email, te)) return { error: "email_taken" };
+      const user = englishUser_(email, v.name, te), now = new Date();
+      if (v.role === "teacher") {
+        te.appendRow([user, v.hash, v.name, "", "لا", email, "بانتظار الموافقة", now]);
+        te.getRange(te.getLastRow(), 1, 1, 2).setNumberFormat("@").setValues([[user, v.hash]]);
+        notifyOwner_("طلب تسجيل معلم جديد — رحلة الحروف", v.name + " (" + email + ") سجّل معلماً، واسم مستخدمه: " + user +
+          "\n\nافتح سجل المعلم ← تبويب «المعلمون» لقبوله وإسناد حلقاته، أو رفضه.\nhttps://rehlat-alhuruf.github.io/teacher.html");
+        return { ok: true, role: "teacher", username: user, pending: true };
+      }
+      const sh = parentsSheet_(), pid = "P" + Utilities.getUuid().replace(/-/g, "").slice(0, 10);
+      sh.appendRow([pid, user, v.hash, v.name, email, "", "نعم", Date.now(), now]);
+      sh.getRange(sh.getLastRow(), 1, 1, 3).setNumberFormat("@").setValues([[pid, user, v.hash]]);
+      return { ok: true, role: "parent", username: user };
+    });
+    case "pw.forgot": {
+      const role = d.role === "parent" ? "parent" : "teacher", login = String(d.login || "").trim().toLowerCase();
+      const acc = role === "parent" ? parents_().find(x => x.email === login || x.user.toLowerCase() === login)
+        : teachers_(te).find(x => isActive_(x) && (x.email === login || x.user.toLowerCase() === login));
+      // لا نكشف هل الحساب موجود أم لا
+      if (!acc || !acc.email) return { ok: true };
+      const m = sendCode_(acc.email, "استعادة كلمة المرور — رحلة الحروف", "طلبتَ تغيير كلمة مرورك في «رحلة الحروف». اكتب هذا الرمز في الموقع ثم اختر كلمة جديدة.");
+      if (m.error) return m;
+      codeCache_().put("pw:" + role + ":" + acc.email, JSON.stringify({ code: m.code, tries: 0 }), 900);
+      return { ok: true };
+    }
+    case "pw.reset": return withLock_(() => {
+      const role = d.role === "parent" ? "parent" : "teacher", login = String(d.login || "").trim().toLowerCase(), np = String(d.newPass || "");
+      if (np.length < 6) return { error: "short_pass" };
+      const acc = role === "parent" ? parents_().find(x => x.email === login || x.user.toLowerCase() === login)
+        : teachers_(te).find(x => isActive_(x) && (x.email === login || x.user.toLowerCase() === login));
+      if (!acc || !acc.email) return { error: "code_expired" };
+      const r = takeCode_("pw:" + role + ":" + acc.email, d.code);
+      if (r.error) return r;
+      if (role === "parent") parentsSheet_().getRange(acc.row, 3).setNumberFormat("@").setValue(hashPw_(np));
+      else { te.getRange(acc.row, 2).setNumberFormat("@").setValue(hashPw_(np)); audit_(acc, "استعادة كلمة المرور بالبريد", acc.name, ""); }
+      return { ok: true, username: acc.user };
+    });
+    case "student.login": {
+      const u = String(d.u || "").trim();
+      if (!u) return { error: "not_found" };
+      if (overLimit_("lookup", "") || overLimit_("pin", norm_(u))) return { error: "rate_limited" };
+      const r = rowByUsername_(st, u);
+      if (r < 0) return { error: "not_found" };
+      const s = readStudent_(st, r);
+      if (s.pin && cleanPin_(d.pin) !== s.pin) return { error: cleanPin_(d.pin) ? "wrong_pin" : "pin_required" };
+      return { student: publicStudent_(s, te), pinSet: !!s.pin };
+    }
+  }
+  return { error: "unknown_action" };
+}
+
+/* ---------- أوامر وليّ الأمر (بالبريد أو اسم المستخدم وكلمة المرور) ---------- */
+function parentCmd_(d) {
+  let p;
+  try { p = parentAuth_(d); } catch (e) { return { error: String(e.message || e) }; }
+  if (!p) return { error: "wrong_password" };
+  const S = sheets_(), { st, te, gr } = S;
+  const me = { user: p.user, name: p.name, email: p.email, weekly: p.weekly };
+  switch (d.action) {
+    case "parent.verify": return { ok: true, me };
+    case "parent.data": {
+      const kids = p.kids.map(sid => { const r = studentRow_(st, sid); return r > 0 ? readStudent_(st, r) : null; }).filter(Boolean);
+      // رابط التقرير الكامل لكل ابن (يُنشأ إن لم يكن موجوداً)
+      kids.forEach(s => { if (!s.reportKey) { s.reportKey = Utilities.getUuid().replace(/-/g, "").slice(0, 20); st.getRange(studentRow_(st, s.sid), 12).setValue(s.reportKey); } });
+      const ev = recentEvents_(S.ev, 30), notes = [];
+      kids.forEach(s => {
+        ev.filter(e => e.sid === s.sid).forEach(e => {
+          const t = Date.parse(e.ts) || 0, m = /^الدرس (.+?) — الاختبار$/.exec(e.activity);
+          if (m && Number(e.score) >= 8) notes.push({ ts: e.ts, sid: s.sid, kind: "pass", text: "🎉 نجح " + first_(s.name) + " في اختبار الدرس " + m[1] + " (" + e.score + " من 10) وحصل على شهادته" });
+          else if (m) notes.push({ ts: e.ts, sid: s.sid, kind: "try", text: "📘 حاول " + first_(s.name) + " اختبار الدرس " + m[1] + " (" + e.score + " من 10)، ويحتاج 8 للنجاح" });
+        });
+        const seen = Date.parse(s.lastSeen) || 0, days = seen ? Math.floor((Date.now() - seen) / 864e5) : 0;
+        if (days >= 7) notes.push({ ts: new Date().toISOString(), sid: s.sid, kind: "idle", text: "⏰ لم يتدرّب " + first_(s.name) + " منذ " + days + " أيام" });
+        hwFor_(s.group).forEach(h => notes.push({ ts: h.ts || new Date().toISOString(), sid: s.sid, kind: "hw", hw: h, text: "📝 واجب لـ" + first_(s.name) }));
+      });
+      notes.sort((a, b) => (Date.parse(b.ts) || 0) - (Date.parse(a.ts) || 0));
+      const reqs = requests_().filter(x => x.pid === p.pid).slice(-10).reverse().map(x => ({ id: x.id, ts: x.ts, name: x.name, group: x.group, username: x.username, status: x.status }));
+      return { ok: true, me, lastSeen: p.lastSeen, children: kids.map(s => Object.assign(publicStudent_(s, te), { position: s.position, progress: s.progress, lastSeen: s.lastSeen, reportKey: s.reportKey, pin: s.pin })),
+        notes: notes.slice(0, 60), requests: reqs, groups: allGroups_(te, gr), version: VERSION };
+    }
+    case "parent.seen": parentsSheet_().getRange(p.row, 8).setValue(Date.now()); return { ok: true };
+    case "parent.settings": parentsSheet_().getRange(p.row, 7).setValue(d.weekly ? "نعم" : "لا"); return { ok: true };
+    case "parent.password": {
+      const np = String(d.newPass || "");
+      if (np.length < 6) return { error: "short_pass" };
+      parentsSheet_().getRange(p.row, 3).setNumberFormat("@").setValue(hashPw_(np));
+      return { ok: true };
+    }
+    // ربط ابن مسجّل: باسم المستخدم ورمز الدخول (الرمز يثبت أن الطالب ابنه)
+    case "parent.link": return withLock_(() => {
+      const u = String(d.u || "").trim();
+      if (overLimit_("pin", norm_(u))) return { error: "rate_limited" };
+      const r = rowByUsername_(st, u);
+      if (r < 0) return { error: "not_found" };
+      const s = readStudent_(st, r);
+      if (!s.pin) return { error: "no_pin" };
+      if (cleanPin_(d.pin) !== s.pin) return { error: "wrong_pin" };
+      if (p.kids.indexOf(s.sid) < 0) setParentKids_(p, p.kids.concat(s.sid).slice(-10));
+      return { ok: true, name: s.name };
+    });
+    case "parent.unlink": return withLock_(() => { setParentKids_(p, p.kids.filter(x => x !== String(d.sid))); return { ok: true }; });
+    // طلب إضافة ابن جديد: يظهر لمعلم الحلقة ليقبله
+    case "parent.request": return withLock_(() => {
+      const name = clean_(d.name, 40), group = clean_(d.group, 40), pin = cleanPin_(d.pin);
+      if (name.length < 2) return { error: "no_name" };
+      if (!/^\d{4}$/.test(pin)) return { error: "bad_pin" };
+      if (allGroups_(te, gr).indexOf(group) < 0) return { error: "bad_group" };
+      if (requests_().filter(x => x.pid === p.pid && x.status === REQ_WAIT).length >= 5) return { error: "too_many" };
+      const id = "R" + Utilities.getUuid().replace(/-/g, "").slice(0, 10);
+      const sh = requestsSheet_();
+      sh.appendRow([id, new Date(), p.pid, p.name, p.email, name, group, cleanUsername_(d.username || first_(name)), pin, REQ_WAIT, "", ""]);
+      sh.getRange(sh.getLastRow(), 9).setNumberFormat("@").setValue(pin);
+      // إخبار معلم الحلقة بالبريد
+      teachers_(te).filter(t => isActive_(t) && t.email && t.groups.indexOf(group) >= 0).forEach(t =>
+        mailTo_(t.email, "طلب إضافة طالب — رحلة الحروف", "وليّ الأمر " + p.name + " يطلب إضافة ابنه «" + name + "» إلى حلقة «" + group + "».\n\nافتح سجل المعلم ← تبويب «📨 الطلبات» لقبوله أو رفضه.\nhttps://rehlat-alhuruf.github.io/teacher.html"));
+      return { ok: true, id };
+    });
+    case "parent.cancel": return withLock_(() => {
+      const q = requests_().find(x => x.id === String(d.id) && x.pid === p.pid && x.status === REQ_WAIT);
+      if (!q) return { error: "not_found" };
+      requestsSheet_().deleteRow(q.row); return { ok: true };
+    });
+  }
+  return { error: "unknown_action" };
+}
+
+/* ---------- التقرير الأسبوعي لأولياء الأمور (كل خميس، ضمن حد Google اليومي) ---------- */
+function weeklyParents() {
+  const { st, ev, te } = sheets_();
+  const events = recentEvents_(ev, 7).filter(e => e.activity !== "مزامنة");
+  let sent = 0;
+  parents_().filter(p => p.weekly && p.email && p.kids.length).forEach(p => {
+    if (MailApp.getRemainingDailyQuota() < 10) return;
+    let body = "السلام عليكم " + p.name + "،\nهذا ملخص أسبوع أبنائك في «رحلة الحروف»:\n\n";
+    p.kids.forEach(sid => {
+      const r = studentRow_(st, sid); if (r < 0) return;
+      const s = readStudent_(st, r), mine = events.filter(e => e.sid === sid);
+      const passed = mine.filter(e => / — الاختبار$/.test(e.activity) && Number(e.score) >= 8).map(e => e.activity.replace(" — الاختبار", ""));
+      body += "■ " + s.name + "\n  أين وصل: " + (s.position || "لم يبدأ بعد") + " (" + (Number(s.progress) || 0) + "%)\n  أنشطة هذا الأسبوع: " + mine.length + "\n";
+      if (passed.length) body += "  نجح في: " + passed.join("، ") + " 🎉\n";
+      if (!mine.length) body += "  لم يتدرّب هذا الأسبوع، شجّعه على درس قصير اليوم.\n";
+      body += "\n";
+    });
+    body += "تابع التفاصيل في صفحتك: https://rehlat-alhuruf.github.io/parent.html\n(لإيقاف هذه الرسائل: من صفحتك ← الإعدادات)";
+    MailApp.sendEmail({ to: p.email, name: "رحلة الحروف", subject: "ملخص الأسبوع — رحلة الحروف", body });
+    sent++;
+  });
+  Logger.log("أُرسل التقرير الأسبوعي إلى " + sent + " وليّ أمر");
+}
+
 /* ---------- سقف للطلبات (الإصدار 12): يمنع العبث أو إغراق السجل ---------- */
 // يعدّ الطلبات لكل مفتاح في نافذة زمنية (CacheService)، ويرفض ما زاد على الحد
 const LIMITS_ = {
   student: [60, 600],     // نشاط طالب واحد: 60 نشاطاً كل 10 دقائق (الطفل الحقيقي لا يقترب منها)
   silent: [40, 600],      // المزامنة الصامتة لطالب واحد
   all: [3000, 3600],      // كل الأنشطة من كل الطلاب: 3000 في الساعة
-  lookup: [600, 600]      // البحث العام عن طالب باسم المستخدم: 600 كل 10 دقائق
+  lookup: [600, 600],     // البحث العام عن طالب باسم المستخدم: 600 كل 10 دقائق
+  login: [20, 600],       // محاولات دخول معلم/مدير/وليّ أمر لاسم واحد: 20 كل 10 دقائق
+  pin: [10, 600],         // محاولات رمز الطالب لاسم واحد: 10 كل 10 دقائق
+  mail: [5, 3600],        // رسائل الرموز لبريد واحد: 5 في الساعة
+  mailAll: [80, 3600]     // كل رسائل الرموز: 80 في الساعة (حد Google اليومي نحو 100)
 };
 function overLimit_(kind, id) {
   const L = LIMITS_[kind]; if (!L) return false;
@@ -266,11 +550,12 @@ function rowByUsername_(st, u) {
 
 /* ---------- المعلمون والحلقات ---------- */
 function teacherRows_(te) {
-  return te.getLastRow() > 1 ? te.getRange(2, 1, te.getLastRow() - 1, 5).getValues() : [];
+  return te.getLastRow() > 1 ? te.getRange(2, 1, te.getLastRow() - 1, 8).getValues() : [];
 }
 function teachers_(te) {
   return teacherRows_(te).map((r, i) => ({ row: i + 2, user: String(r[0]).trim(), pass: String(r[1]).trim(), name: String(r[2] || r[0]).trim(),
-      groups: splitGroups_(r[3]), admin: /^(نعم|yes|y|1|true)$/i.test(String(r[4]).trim()) || String(r[3]).trim() === "*" }))
+      groups: splitGroups_(r[3]), admin: /^(نعم|yes|y|1|true)$/i.test(String(r[4]).trim()) || String(r[3]).trim() === "*",
+      email: String(r[5] || "").trim().toLowerCase(), status: String(r[6] || "").trim(), created: r[7] || "" }))
     .filter(t => t.user && t.pass && !t.user.startsWith("مثال"));
 }
 function groupList_(gr) {
@@ -286,20 +571,30 @@ function allGroups_(te, gr) {
 // اسم معلم كل حلقة (لختم الشهادة)
 function groupTeacher_(te) {
   const m = {};
-  teachers_(te).filter(t => !t.admin).forEach(t => t.groups.forEach(g => { if (!m[g]) m[g] = t.name; }));
+  teachers_(te).filter(t => !t.admin && isActive_(t)).forEach(t => t.groups.forEach(g => { if (!m[g]) m[g] = t.name; }));
   return m;
 }
 function adminCred_() {
   const p = props_();
   return { user: p.getProperty("ADMIN_USER") || ADMIN_USERNAME, pass: p.getProperty("ADMIN_PASS") || ADMIN_PASSWORD };
 }
+// الإصدار 13: كلمات المرور مشفّرة (بصمة SHA-256 مع ملح). الكلمات القديمة المكتوبة كما هي تُشفَّر عند أول دخول ناجح
 function auth_(p, te) {
   const u = String(p.user || "").trim(), pw = String(p.pass || "");
   if (!u || !pw) return null;
+  if (overLimit_("login", u.toLowerCase())) throw new Error("rate_limited");
   const a = adminCred_();
-  if (u === a.user && pw === a.pass) return { user: u, name: "المدير", groups: [], admin: true, main: true };
-  return teachers_(te).find(t => t.user === u && t.pass === pw) || null;
+  if (u === a.user && checkPw_(a.pass, pw)) {
+    if (!isHash_(a.pass)) props_().setProperties({ ADMIN_USER: a.user, ADMIN_PASS: hashPw_(pw) });
+    return { user: u, name: "المدير", groups: [], admin: true, main: true };
+  }
+  const lu = u.toLowerCase();
+  const t = teachers_(te).find(x => (x.user === u || (x.email && x.email === lu)) && isActive_(x));
+  if (!t || !checkPw_(t.pass, pw)) return null;
+  if (!isHash_(t.pass)) te.getRange(t.row, 2).setNumberFormat("@").setValue(hashPw_(pw));
+  return t;
 }
+const isActive_ = (t) => !/^(بانتظار|مرفوض)/.test(String(t.status || ""));
 const canSee_ = (t, group) => t.admin || t.groups.indexOf(String(group || "").trim()) >= 0;
 
 /* ---------- الطلاب ---------- */
@@ -313,7 +608,7 @@ function studentRow_(st, code) {
 function readStudent_(st, r) { return studentObj_(st.getRange(r, 1, 1, NCOL).getValues()[0]); }
 function studentObj_(r) {
   return { sid: String(r[0]), name: r[1], group: r[2], position: r[3], progress: r[4], best: r[5], tries: r[6],
-    lastSeen: iso_(r[7]), activities: r[8], detail: safeParse_(r[9]), username: String(r[10] || ""), reportKey: String(r[11] || "") };
+    lastSeen: iso_(r[7]), activities: r[8], detail: safeParse_(r[9]), username: String(r[10] || ""), reportKey: String(r[11] || ""), pin: r[12] === "" || r[12] == null ? "" : String(r[12]).padStart(4, "0") };
 }
 function newCode_(st) {
   for (let k = 0; k < 50; k++) {
@@ -342,10 +637,15 @@ function mergeLx_(a, b) {
   }));
   return out;
 }
-function newRow_(st, sid, name, group, username) {
-  st.appendRow([sid, name, group, "لم يبدأ بعد", 0, 0, 0, new Date(), 0, JSON.stringify(BLANK_DETAIL()), username]);
-  st.getRange(st.getLastRow(), 1).setNumberFormat("@").setValue(sid);
+function newRow_(st, sid, name, group, username, pin) {
+  st.appendRow([sid, name, group, "لم يبدأ بعد", 0, 0, 0, new Date(), 0, JSON.stringify(BLANK_DETAIL()), username, "", ""]);
+  const r = st.getLastRow();
+  st.getRange(r, 1).setNumberFormat("@").setValue(sid);
+  st.getRange(r, 13).setNumberFormat("@").setValue(pin || newPin_());
 }
+// رمز دخول الطالب: 4 أرقام عشوائية (يراه المعلم ليعطيه للطالب، ويُطبع على بطاقة الدخول)
+function newPin_() { return String(1000 + Math.floor(Math.random() * 9000)); }
+const cleanPin_ = (p) => String(p == null ? "" : p).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
 function publicStudent_(s, te) {
   return { sid: s.sid, username: s.username, name: s.name, group: s.group, best: s.best, tries: s.tries, detail: s.detail,
     teacher: groupTeacher_(te)[s.group] || "", homework: hwFor_(s.group) };
@@ -382,6 +682,8 @@ function doPost(e) {
     d = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     if (d.action === "student.register") return json_(withLock_(() => selfRegister_(d)));
     if (d.action === "voice.submit") return json_(withLock_(() => voiceSubmit_(d)));
+    if (PUBLIC_[d.action]) return json_(publicCmd_(d));
+    if (/^parent\./.test(d.action || "")) return json_(parentCmd_(d));
     if (d.action) return json_(command_(d));
     // نشاط طالب: سقف لكل طالب، وسقف عام لكل الطلاب
     const sid = String(d.sid || "").slice(0, 20);
@@ -445,7 +747,8 @@ function logEvent_(d) {
 function command_(d) {
   const S = sheets_();
   const { st, ev, te, gr } = S;
-  const t = auth_(d, te);
+  let t;
+  try { t = auth_(d, te); } catch (e) { return { error: String(e.message || e) }; }
   if (!t) return { error: "wrong_password" };
   const me = { user: t.user, name: t.name, admin: t.admin, main: !!t.main, groups: t.admin ? allGroups_(te, gr) : t.groups };
   const needAdmin = () => { if (!t.admin) throw new Error("admin_only"); };
@@ -465,10 +768,11 @@ function command_(d) {
         if (!canSee_(t, group)) return { error: "not_your_group" };
         const code = newCode_(st);
         const u = pickUsername_(d.username || first_(name), takenMap_(st));
-        newRow_(st, code, name, group, u);
+        const pin = /^\d{4}$/.test(cleanPin_(d.pin)) ? cleanPin_(d.pin) : newPin_();
+        newRow_(st, code, name, group, u, pin);
         ev.appendRow([new Date(), name, group, "سجّله " + t.name, "", "", "لم يبدأ بعد", code]);
         audit_(t, "تسجيل طالب", name, "الحلقة: " + (group || "بدون") + " · اسم المستخدم: " + u);
-        return { ok: true, code, username: u, wanted: cleanUsername_(d.username || "") };
+        return { ok: true, code, username: u, pin, wanted: cleanUsername_(d.username || "") };
       });
       case "student.update": return withLock_(() => {
         const r = studentRow_(st, d.sid);
@@ -572,13 +876,14 @@ function command_(d) {
           if (!canSee_(t, group) && !(t.admin && !group)) return out.push({ name, error: "not_your_group" });
           let code; do { code = String(Math.floor(10000000 + Math.random() * 90000000)); } while (studentRow_(st, code) > 0 || isDeleted_(code) || newRows.some(r => r[0] === code));
           const u = pickUsername_(x.username || first_(name), taken); taken[norm_(u)] = 1;
-          newRows.push([code, name, group, "لم يبدأ بعد", 0, 0, 0, now, 0, JSON.stringify(BLANK_DETAIL()), u, ""]);
+          const pin = newPin_();
+          newRows.push([code, name, group, "لم يبدأ بعد", 0, 0, 0, now, 0, JSON.stringify(BLANK_DETAIL()), u, "", pin]);
           evRows.push([now, name, group, "سجّله " + t.name + " (استيراد)", "", "", "لم يبدأ بعد", code]);
-          out.push({ name, group, username: u, wanted: cleanUsername_(x.username || ""), sid: code });
+          out.push({ name, group, username: u, wanted: cleanUsername_(x.username || ""), sid: code, pin });
         });
         if (newRows.length) {
           const r0 = st.getLastRow() + 1;
-          st.getRange(r0, 1, newRows.length, 1).setNumberFormat("@");
+          st.getRange(r0, 1, newRows.length, 1).setNumberFormat("@"); st.getRange(r0, 13, newRows.length, 1).setNumberFormat("@");
           st.getRange(r0, 1, newRows.length, NCOL).setValues(newRows);
           ev.getRange(ev.getLastRow() + 1, 1, evRows.length, 8).setValues(evRows);
           audit_(t, "استيراد طلاب", newRows.length + " طالب", newRows.slice(0, 20).map(r => r[1]).join("، ") + (newRows.length > 20 ? "…" : ""));
@@ -685,8 +990,70 @@ function command_(d) {
       }
 
       /* --- المعلمون (للمدير) --- */
+      /* --- الإصدار 13: قبول المعلمين، طلبات أولياء الأمور، رموز الطلاب --- */
+      case "teacher.approve": needAdmin(); return withLock_(() => {
+        const cur = teachers_(te).find(x => x.user === String(d.tUser));
+        if (!cur) return { error: "not_found" };
+        if (d.approve) {
+          const groups = (d.groups || []).map(g => clean_(g, 40)).filter(Boolean);
+          te.getRange(cur.row, 4).setValue(groups.join("، ")); te.getRange(cur.row, 7).setValue("نشط");
+          const known = groupList_(gr); groups.forEach(g => { if (known.indexOf(g) < 0) { gr.appendRow([g]); known.push(g); } });
+          audit_(t, "قبول معلم", cur.name, "الحلقات: " + (groups.join("، ") || "—"));
+          mailTo_(cur.email, "قُبل حسابك — رحلة الحروف", "السلام عليكم " + cur.name + "،\nقُبل حسابك معلماً في «رحلة الحروف».\nاسم المستخدم: " + cur.user + "\nالحلقات: " + (groups.join("، ") || "سيسندها المدير قريباً") + "\n\nادخل من هنا: https://rehlat-alhuruf.github.io/teacher.html");
+        } else {
+          te.deleteRow(cur.row);
+          audit_(t, "رفض معلم", cur.name, cur.email);
+          mailTo_(cur.email, "طلب التسجيل — رحلة الحروف", "السلام عليكم " + cur.name + "،\nلم يُقبل طلب تسجيلك معلماً في «رحلة الحروف». للاستفسار تواصل مع إدارة الحلقات.");
+        }
+        return { ok: true };
+      });
+      case "requests.list": {
+        const all = requests_().filter(x => canSee_(t, x.group));
+        return { ok: true, requests: all.slice(-200).reverse().map(x => ({ id: x.id, ts: x.ts, parent: x.parent, email: x.email, name: x.name, group: x.group, username: x.username, status: x.status, by: x.by })) };
+      }
+      case "request.decide": return withLock_(() => {
+        const q = requests_().find(x => x.id === String(d.id));
+        if (!q) return { error: "not_found" };
+        if (!canSee_(t, q.group)) return { error: "not_your_group" };
+        if (q.status !== REQ_WAIT) return { error: "already" };
+        const sh = requestsSheet_();
+        if (!d.approve) {
+          sh.getRange(q.row, 10, 1, 2).setValues([[REQ_NO, t.name]]);
+          audit_(t, "رفض طلب طالب", q.name, "وليّ الأمر: " + q.parent);
+          mailTo_(q.email, "طلب إضافة طالب — رحلة الحروف", "لم يقبل المعلم طلب إضافة «" + q.name + "» إلى حلقة «" + q.group + "». للاستفسار تواصل مع المعلم.");
+          return { ok: true };
+        }
+        const code = newCode_(st), u = pickUsername_(clean_(d.username, 20) || q.username || first_(q.name), takenMap_(st));
+        const name = clean_(d.name, 40) || q.name;
+        newRow_(st, code, name, q.group, u, q.pin);
+        ev.appendRow([new Date(), name, q.group, "سجّله " + t.name + " (بطلب وليّ الأمر)", "", "", "لم يبدأ بعد", code]);
+        sh.getRange(q.row, 10, 1, 3).setValues([[REQ_OK, t.name, code]]);
+        const par = parents_().find(x => x.pid === q.pid);
+        if (par && par.kids.indexOf(code) < 0) setParentKids_(par, par.kids.concat(code).slice(-10));
+        audit_(t, "قبول طلب طالب", name, "وليّ الأمر: " + q.parent + " · اسم المستخدم: " + u);
+        mailTo_(q.email, "قُبل طلب ابنك — رحلة الحروف", "قبل المعلم إضافة «" + name + "» إلى حلقة «" + q.group + "».\n\nيدخل الطالب من https://rehlat-alhuruf.github.io/\nاسم المستخدم: " + u + "\nالرمز: الذي اخترته في الطلب (" + q.pin + ")\n\nوتابعه من صفحتك: https://rehlat-alhuruf.github.io/parent.html");
+        return { ok: true, username: u, sid: code };
+      });
+      case "student.pin": return withLock_(() => {
+        const r = studentRow_(st, d.sid);
+        if (r < 0) return { error: "not_found" };
+        const s = readStudent_(st, r);
+        if (!canSee_(t, s.group)) return { error: "not_your_group" };
+        const pin = /^\d{4}$/.test(cleanPin_(d.pin)) ? cleanPin_(d.pin) : newPin_();
+        st.getRange(r, 13).setNumberFormat("@").setValue(pin);
+        audit_(t, "تغيير رمز الطالب", s.name, "");
+        return { ok: true, pin };
+      });
+      case "students.pins": return withLock_(() => {
+        const last = st.getLastRow(); if (last < 2) return { ok: true, count: 0 };
+        const v = st.getRange(2, 1, last - 1, NCOL).getValues(); let n = 0;
+        const col = v.map(r => { if (r[0] && !String(r[12] || "") && canSee_(t, r[2])) { n++; return [newPin_()]; } return [String(r[12] || "")]; });
+        if (n) { st.getRange(2, 13, last - 1, 1).setNumberFormat("@").setValues(col); audit_(t, "إنشاء رموز للطلاب", n + " طالب", ""); }
+        return { ok: true, count: n };
+      });
+
       case "teachers.list": needAdmin();
-        return { ok: true, teachers: teachers_(te).map(x => ({ user: x.user, name: x.name, groups: x.groups, admin: x.admin })), groups: allGroups_(te, gr) };
+        return { ok: true, teachers: teachers_(te).map(x => ({ user: x.user, name: x.name, groups: x.groups, admin: x.admin, email: x.email, status: x.status })), groups: allGroups_(te, gr) };
       case "teacher.save": needAdmin(); return withLock_(() => {
         const user = clean_(d.tUser, 40), name = clean_(d.name, 60) || user, pass = String(d.tPass || "").trim();
         const groups = (d.groups || []).map(g => clean_(g, 40)).filter(Boolean);
@@ -699,10 +1066,12 @@ function command_(d) {
         if (list.some(x => x.user === user && x !== cur)) return { error: "user_taken" };
         if (!cur && pass.length < 4) return { error: "short_pass" };
         if (pass && pass.length < 4) return { error: "short_pass" };
-        const row = [user, pass || cur.pass, name, groups.join("، "), d.admin ? "نعم" : "لا"];
+        const email = d.email != null ? cleanEmail_(d.email) : (cur ? cur.email : "");
+        if (email && !EMAIL_RE.test(email)) return { error: "bad_email" };
+        const row = [user, pass ? hashPw_(pass) : cur.pass, name, groups.join("، "), d.admin ? "نعم" : "لا", email, cur ? cur.status : "", cur ? cur.created || "" : new Date()];
         audit_(t, cur ? "تعديل معلم" : "إضافة معلم", name, "اسم الدخول: " + user + " · الحلقات: " + (groups.join("، ") || "—") + (d.admin ? " · مدير مساعد" : "") + (cur && pass ? " · غُيّرت كلمة المرور" : ""));
-        if (cur) te.getRange(cur.row, 1, 1, 5).setValues([row]);
-        else { te.appendRow(row); te.getRange(te.getLastRow(), 1, 1, 2).setNumberFormat("@").setValues([[user, pass]]); }
+        if (cur) te.getRange(cur.row, 1, 1, 8).setValues([row]);
+        else { te.appendRow(row); te.getRange(te.getLastRow(), 1, 1, 2).setNumberFormat("@").setValues([[user, row[1]]]); }
         const known = groupList_(gr);
         groups.forEach(g => { if (known.indexOf(g) < 0) { gr.appendRow([g]); known.push(g); } });
         return { ok: true };
@@ -767,11 +1136,11 @@ function command_(d) {
           const nu = clean_(d.newUser || t.user, 40);
           if (!/^[A-Za-z0-9_.\-]{2,40}$/.test(nu)) return { error: "bad_user" };
           if (teachers_(te).some(x => x.user === nu)) return { error: "user_taken" };
-          props_().setProperties({ ADMIN_USER: nu, ADMIN_PASS: np });
+          props_().setProperties({ ADMIN_USER: nu, ADMIN_PASS: hashPw_(np) });
           audit_(t, "تغيير حساب المدير", nu, "");
           return { ok: true, user: nu };
         }
-        te.getRange(t.row, 2).setNumberFormat("@").setValue(np);
+        te.getRange(t.row, 2).setNumberFormat("@").setValue(hashPw_(np));
         audit_(t, "تغيير كلمة المرور", t.name, "");
         return { ok: true, user: t.user };
       });
@@ -820,7 +1189,12 @@ function doGet_(e) {
     if (overLimit_("lookup", "")) return json_({ error: "rate_limited" });
     let r = -1;
     const code = String(p.code || "").replace(/\D/g, "");
-    if (p.u) r = rowByUsername_(st, p.u);
+    if (p.u) {
+      // الإصدار 13: الدخول باسم المستخدم يحتاج رمز الطالب (إن كان له رمز)
+      if (overLimit_("pin", norm_(p.u))) return json_({ error: "rate_limited" });
+      r = rowByUsername_(st, p.u);
+      if (r > 0) { const s0 = readStudent_(st, r); if (s0.pin && cleanPin_(p.pin) !== s0.pin) return json_({ error: cleanPin_(p.pin) ? "wrong_pin" : "pin_required" }); }
+    }
     else if (code) {
       if (isDeleted_(code)) return json_({ error: "deleted" });
       r = code.length === 8 ? studentRow_(st, code) : -1;
@@ -1035,7 +1409,8 @@ function weeklyEmail() {
 }
 // شغّلها مرة واحدة من المحرر: نسخة احتياطية كل جمعة، وبريد التقرير كل خميس
 function installTriggers() {
-  ScriptApp.getProjectTriggers().forEach(tr => { if (["backupNow", "weeklyEmail"].indexOf(tr.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(tr); });
+  ScriptApp.getProjectTriggers().forEach(tr => { if (["backupNow", "weeklyEmail", "weeklyParents"].indexOf(tr.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(tr); });
+  ScriptApp.newTrigger("weeklyParents").timeBased().onWeekDay(ScriptApp.WeekDay.THURSDAY).atHour(17).create();
   ScriptApp.newTrigger("backupNow").timeBased().onWeekDay(ScriptApp.WeekDay.FRIDAY).atHour(3).create();
   ScriptApp.newTrigger("weeklyEmail").timeBased().onWeekDay(ScriptApp.WeekDay.THURSDAY).atHour(18).create();
   backupNow();
