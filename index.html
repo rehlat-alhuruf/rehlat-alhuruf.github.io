@@ -902,10 +902,10 @@ async function spellH(w, file, onUnit) {
   for (let i = 0; i < us.length; i++) {
     if (tok !== spellToken) return;
     if (onUnit) onUnit(i, us);
-    if (us[i].L && us[i].H) await sayFull(us[i].L, us[i].H);
+    // الكلمة تُركَّب من التسجيلات نفسها (تهجئة كل حرف بحركته)، بلا صوت مولَّد
+    if (us[i].L && us[i].H && !(await playFile(l4File(us[i].L, us[i].H))) && tok === spellToken && us[i].L !== TAM) await sayLetter(us[i].L);
     if (tok !== spellToken) return;
-    if (i > 0) await tts(us.slice(0, i + 1).map(u => u.s).join(""));
-    await new Promise(r => setTimeout(r, 150));
+    await new Promise(r => setTimeout(r, 250));
   }
   if (tok === spellToken && onUnit) onUnit(-1, us);
 }
