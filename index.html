@@ -1039,11 +1039,14 @@ function play(file, text) {
   });
 }
 // تشغيل ملف صوتي فقط (بلا صوت آلي): يعيد true إن اشتغل الملف
+// عنصر صوت واحد يُعاد استعماله لكل الملفات: الجوال (خاصة الآيفون) يسمح بتشغيله متتابعاً بعد أول لمسة،
+// أما إنشاء عنصر جديد لكل مقطع فيُمنع إن لم يكن مع لمسة (فكان ربط المقاطع أَ ← أَكَ ← أَكَلَ لا يُسمع)
+const fileEl = new Audio(); fileEl.preload = "auto";
 function playFile(file) {
   stopAudio();
   return new Promise(res => {
     if (!file || missing.has(file)) return res(false);
-    const a = new Audio(file); cur = a;
+    const a = fileEl; a.onended = a.onerror = null; a.src = file; cur = a;
     let done = false;
     const end = (ok, real) => { if (done) return; done = true; if (!ok && real) missing.add(file); res(ok); };
     a.onended = () => end(true);
@@ -1064,6 +1067,7 @@ function unlockCheer() {
   if (cheerUnlocked) return;
   try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {} // iOS 17+: لا يُسكته زر الصامت
   cheerEl.src = SILENT;
+  try { if (!fileEl.src || fileEl.paused) { fileEl.src = SILENT; const q = fileEl.play(); if (q && q.then) q.then(() => fileEl.pause()).catch(() => {}); } } catch (e) {}
   const p = cheerEl.play();
   if (p && p.then) p.then(() => { cheerUnlocked = true; cheerEl.pause(); }).catch(() => {}); else cheerUnlocked = true;
   try { ac(); } catch (e) {}
