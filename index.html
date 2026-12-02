@@ -1050,8 +1050,9 @@ function playFile(file) {
     let done = false;
     const end = (ok, real) => { if (done) return; done = true; if (!ok && real) missing.add(file); res(ok); };
     a.onended = () => end(true);
-    a.onerror = () => end(false, true);
-    a.play().catch(e => end(false, !e || e.name !== "NotAllowedError"));
+    // «مفقود» فقط إن لم يوجد الملف فعلاً؛ أما قطع الصوت بلمسة جديدة فليس خطأً (كان يُعلِّم الملف مفقوداً فيُستبدل بالصوت الآلي)
+    a.onerror = () => end(false, cur === a && !!a.error && a.error.code === 4 && decodeURI(a.src).endsWith(file));
+    a.play().catch(() => end(false, false));
   });
 }
 const sayLetter = (L) => play(`audio/letters/${L.id}.mp3`, L.say);
