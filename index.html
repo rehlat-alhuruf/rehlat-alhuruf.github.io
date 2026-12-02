@@ -905,6 +905,8 @@ async function spellH(w, file, onUnit) {
     // الكلمة تُركَّب من التسجيلات نفسها (تهجئة كل حرف بحركته)، بلا صوت مولَّد
     if (us[i].L && us[i].H && !(await playFile(l4File(us[i].L, us[i].H))) && tok === spellToken && us[i].L !== TAM) await sayLetter(us[i].L);
     if (tok !== spellToken) return;
+    // ربط ما قُرئ بما قبله: المقاطع المسجّلة وحدها (بَ، كَ…) متتابعة: أَ ← أَكَ ← أَكَلَ
+    if (i > 0) { await new Promise(r => setTimeout(r, 200)); for (let k = 0; k <= i; k++) { if (tok !== spellToken) return; if (us[k].L && us[k].H) await playFile(l4File(us[k].L, us[k].H, true)); } }
     await new Promise(r => setTimeout(r, 250));
   }
   if (tok === spellToken && onUnit) onUnit(-1, us);
