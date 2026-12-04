@@ -84,9 +84,19 @@ async function record(ms, onTick) {
     const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined), chunks = [];
     mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const done = new Promise(r => mr.onstop = r);
+    // يتوقف وحده بعد أن يتكلّم الطالب ثم يسكت 0.8 ثانية، أو عند انتهاء المدة
+    const ac = new (window.AudioContext || window.webkitAudioContext)(), an = ac.createAnalyser(); an.fftSize = 1024;
+    ac.createMediaStreamSource(stream).connect(an);
+    const td = new Float32Array(an.fftSize); let spoke = 0, quietSince = 0;
     mr.start(); const t0 = Date.now();
-    const tick = setInterval(() => onTick && onTick(Math.min(1, (Date.now() - t0) / ms)), 80);
-    await new Promise(r => setTimeout(r, ms)); mr.stop(); await done; clearInterval(tick);
+    await new Promise(r => { const tick = setInterval(() => {
+      const t = Date.now() - t0; onTick && onTick(Math.min(1, t / ms));
+      an.getFloatTimeDomainData(td); let e = 0; for (let i = 0; i < td.length; i++) e += td[i] * td[i];
+      const loud = Math.sqrt(e / td.length) > 0.02;
+      if (loud) { spoke++; quietSince = 0; } else if (spoke > 3 && !quietSince) quietSince = t;
+      if (t >= ms || (quietSince && t - quietSince > 800 && t > 900)) { clearInterval(tick); r(); }
+    }, 60); });
+    mr.stop(); await done; ac.close();
     const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
     const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
     const buf = await ctx.decodeAudioData(await blob.arrayBuffer()); ctx.close();
