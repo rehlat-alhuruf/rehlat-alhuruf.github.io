@@ -38,11 +38,11 @@ function load(onProgress) {
   return loading;
 }
 
-// تقييم كل الصيغ دفعة واحدة: مجموع لوغاريتم احتمال رموز كل صيغة بعد البادئة
-async function judge(pcm, word) {
+// ترتيب نصوص مرشّحة حسب قربها مما سُمع (دفعة واحدة): مجموع لوغاريتم احتمال رموز كل نص بعد البادئة
+async function rank(pcm, list) {
   await load();
   const { input_features } = await proc(pcm);
-  const V = variants(word), seqs = V.list.map(v => [...PREFIX, ...tok.encode(v, { add_special_tokens: false }), EOS]);
+  const seqs = list.map(v => [...PREFIX, ...tok.encode(v, { add_special_tokens: false }), EOS]);
   const B = seqs.length, len = Math.max(...seqs.map(s => s.length)) - 1;
   const ids = new BigInt64Array(B * len).fill(BigInt(EOS));
   seqs.forEach((s, b) => s.slice(0, -1).forEach((x, k) => { ids[b * len + k] = BigInt(x); }));
@@ -60,11 +60,20 @@ async function judge(pcm, word) {
       let sum = 0; for (let j = 0; j < n; j++) sum += Math.exp(d[o + j] - mx);
       lp += d[o + s[k + 1]] - mx - Math.log(sum);
     }
-    res.push({ v: V.list[b], lp, pos: V.pos.get(V.list[b]) });
+    res.push({ v: list[b], i: b, lp });
   });
-  res.sort((a, b) => b.lp - a.lp);
+  return res.sort((a, b) => b.lp - a.lp);
+}
+// الحكم على كلمة بحركاتها: هل الأقرب هو الكلمة نفسها أم صيغة بحركة أخرى؟
+async function judge(pcm, word) {
+  const V = variants(word), res = (await rank(pcm, V.list)).map(r => Object.assign(r, { pos: V.pos.get(r.v) }));
   const top = res[0], ok = top.v === word;
   return { ok, heard: top.v, letter: ok ? "" : V.letters[top.pos][0], ranking: res };
+}
+// الحكم باختيار من قائمة (مثل اسم الحرف بين أسماء حروف أخرى)
+async function choose(pcm, target, others) {
+  const res = await rank(pcm, [target, ...others.filter(o => o !== target)]);
+  return { ok: res[0].v === target, heard: res[0].v, ranking: res };
 }
 
 // تسجيل من الميكروفون ثم تحويله إلى 16 كيلوهرتز
@@ -86,5 +95,6 @@ async function record(ms, onTick) {
 }
 
 const supported = () => !!(navigator.mediaDevices && window.MediaRecorder && window.WebAssembly);
-window.ASR = { load, judge, record, variants, supported, loaded: () => !!model, SIZE_MB: 71 };
+async function cached() { try { const c = await caches.open("transformers-cache"); return !!(await c.match(new URL("models/" + MODEL + "/onnx/decoder_model_merged_q4.onnx", document.baseURI).href)); } catch (e) { return false; } }
+window.ASR = { load, judge, choose, rank, cached, record, variants, supported, loaded: () => !!model, SIZE_MB: 71 };
 })();

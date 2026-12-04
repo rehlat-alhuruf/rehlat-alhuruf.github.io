@@ -12,7 +12,7 @@
 const ADMIN_USERNAME = "admin";
 const ADMIN_PASSWORD = "غير-هذه-الكلمة";
 
-const VERSION = 16;
+const VERSION = 17;
 const STUDENTS = "الطلاب";
 const EVENTS = "سجل النشاط";
 const TEACHERS = "المعلمون";
@@ -656,6 +656,8 @@ function newCode_(st) {
   }
   throw new Error("no code");
 }
+// المزايا العامة (الإصدار 17): { asr: التصحيح الآلي للقراءة }
+function features_() { try { const f = JSON.parse(props_().getProperty("FEATURES") || "{}"); return { asr: !!f.asr }; } catch (e) { return { asr: false }; } }
 function deletedList_() { try { return JSON.parse(props_().getProperty("DELETED") || "[]"); } catch (e) { return []; } }
 function isDeleted_(c) { return deletedList_().indexOf(String(c)) >= 0; }
 function markDeleted_(c) { const l = deletedList_(); l.push(String(c)); props_().setProperty("DELETED", JSON.stringify(l.slice(-3000))); }
@@ -1021,6 +1023,15 @@ function command_(d) {
       });
 
       /* --- سجل التعديلات (للمدير الرئيسي) --- */
+      /* --- مزايا يشغّلها المدير أو يوقفها لكل الطلاب (الإصدار 17) --- */
+      case "features.get": needAdmin(); return { ok: true, features: features_() };
+      case "features.set": needMain(); {
+        const f = features_();
+        if ("asr" in d) f.asr = !!d.asr;
+        props_().setProperty("FEATURES", JSON.stringify(f));
+        audit_(t, "إعدادات المزايا", "التصحيح الآلي للقراءة", f.asr ? "مفعّل" : "موقوف");
+        return { ok: true, features: f };
+      }
       case "audit.list": needMain(); {
         const au = auditSheet_(), last = au.getLastRow();
         const n = Math.min(Math.max(last - 1, 0), 400);
@@ -1220,7 +1231,7 @@ function doGet(e) {
 function doGet_(e) {
   const p = (e && e.parameter) || {};
   const { st, te, gr } = sheets_();
-  if (p.action === "groups") return json_({ groups: allGroups_(te, gr), teachers: groupTeacher_(te) });
+  if (p.action === "groups") return json_({ groups: allGroups_(te, gr), teachers: groupTeacher_(te), features: features_() });
   if (p.action === "report") return json_(parentReport_(st, te, String(p.k || "")));
   if (p.action === "board") { if (overLimit_("lookup", "")) return json_({ error: "rate_limited" }); return json_(weekBoard_(st, String(p.sid || "").replace(/\D/g, ""))); }
   if (p.action === "bank") return json_(bankGet_(String(p.keys || "")));

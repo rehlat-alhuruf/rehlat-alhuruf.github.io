@@ -21,6 +21,7 @@
 <script src="three3d.js"></script>
 <script src="write.js"></script>
 <script src="voice.js"></script>
+<script src="asr.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Lalezar&family=Noto+Naskh+Arabic:wght@700&display=swap">
@@ -287,6 +288,11 @@ body.scene .result { background: #ffffffd9; border-radius: 28px; padding: 26px 1
 .readme:empty { display: none; }
 .rmnow { margin: 0; font-weight: 800; } .rmnow b { font-family: var(--f-letter); font-size: 1.6rem; }
 .rmbar { width: min(260px, 80%); height: 8px; border-radius: 99px; background: #eceefa; overflow: hidden; } .rmbar i { display: block; height: 100%; width: 0; background: var(--red); }
+.readcard { display: flex; align-items: center; gap: 12px; margin: 14px auto 4px; width: min(420px, 92%); padding: 12px 16px; border-radius: 18px; border: 2px dashed var(--gold); background: #fffbe8; color: inherit; font: inherit; text-align: right; cursor: pointer; }
+.readcard svg { width: 34px; height: 34px; flex: none; } .readcard span { display: flex; flex-direction: column; } .readcard b { font-size: 1.15rem; } .readcard small { color: var(--muted, #6b6f86); }
+.rdq { margin: 4px 0 0; font-weight: 800; text-align: center; } .rdnote { text-align: center; margin: 0 0 6px; }
+.rdword { font-size: clamp(2.6rem, 12vw, 3.6rem); font-family: var(--f-letter); text-align: center; margin: 6px 0; }
+.rdletter { font-size: clamp(4.5rem, 22vw, 6.5rem); line-height: 1.3; }
 .rmres { margin: 0; font-weight: 800; text-align: center; } .rmres.good { color: #17804f; } .rmres.bad { color: var(--red); }
 .card-letter .wrhost { display: block; width: min(60vw, 250px); aspect-ratio: 1; margin: 6px auto 0; }
 .card-letter .wrhost svg { width: 100%; height: 100%; display: block; }
@@ -1458,7 +1464,8 @@ async function syncDown() {
 }
 async function loadGroups() {
   if (!CFG.backendUrl || !navigator.onLine) return;
-  try { const j = await api({ action: "groups" }); if (Array.isArray(j.groups)) { DB.groups = j.groups; DB.groupTeachers = j.teachers || {}; save(); if (screen.name === "login") refreshGroupField(); } } catch (e) {}
+  try { const j = await api({ action: "groups" }); if (j.features) { const was = asrOn(); DB.feat = j.features; save(); if (was !== asrOn() && screen.name === "lesson") render(); }
+    if (Array.isArray(j.groups)) { DB.groups = j.groups; DB.groupTeachers = j.teachers || {}; save(); if (screen.name === "login") refreshGroupField(); } } catch (e) {}
 }
 
 /* ---------- screens ---------- */
@@ -1508,7 +1515,7 @@ function mount3d() {
 }
 function render() {
   document.body.classList.toggle("scene", ["stage", "quiz", "balloons", "result"].includes(screen.name));
-  ({ login: Login, tlogin: TLogin, cert: Cert, home: Home, lesson: Lesson, stage: Stage, quiz: Quiz, balloons: Balloons, result: Result, achieve: Achieve, me: Me })[screen.name]();
+  ({ login: Login, tlogin: TLogin, cert: Cert, home: Home, lesson: Lesson, stage: Stage, read: Read, quiz: Quiz, balloons: Balloons, result: Result, achieve: Achieve, me: Me })[screen.name]();
   drawTrails();
   mount3d();
   if (["home", "me"].includes(screen.name) && !TEACHER) loadBoard();
@@ -2103,6 +2110,8 @@ function Lesson() {
   const n = CUR, D = LDEF[n], L = LP(n);
   let html = bar("الدرس " + ORDINALS[n - 1] + ": " + LESSONS[n - 1], "home");
   html += teacherBanner() + hint("lesson");
+  if (asrOn() && READ_SET[n]) { const all = readItems(n), d = readDone(n).filter(k => all.some(i => i.key === k)).length;
+    html += `<button class="readcard" id="readgo">${ic("mic")}<span><b>اقرأ أنت</b><small>اختياري · ${d} من ${all.length}</small></span></button>`; }
   const STEPS = stepsOf(n);
   let cur = STEPS.findIndex((s, i) => stepOpen(i) && !stepDone(s));
   if (cur < 0) cur = STEPS.every(s => stepDone(s)) ? STEPS.length : 0;
@@ -2129,8 +2138,8 @@ function Lesson() {
       node: `<button class="tnode ${cls}" data-step="${idx}" ${dis} aria-label="${stepName(s, n)}">${face}</button>`,
       label: `<button class="tlabel" data-step="${idx}" ${dis} tabindex="-1">${title}${more}</button>` };
   }), cur, { sky: true, mood: "inside" });
-  if (n === 1) html += "";
   $app.innerHTML = html;
+  const rg = document.getElementById("readgo"); if (rg) rg.onclick = () => go("read", { k: null });
 }
 
 /* --- المرحلة: تعلّم الحروف ثم تمرين قصير --- */
@@ -2429,6 +2438,110 @@ function introFor(cfg) {
 function startQuiz(cfg) { cfg.lesson = cfg.lesson || CUR; cfg.intro = cfg.intro || introFor(cfg); go("quiz", { cfg, q: 0, score: 0, firstTry: true, answers: [], answered: false }); }
 // اسم السؤال في إحصاء «أصعب الأسئلة» (يراه المعلم)
 const QKEY = { listen: "اسمع واختر", same: "طابق الشكل", shape: "الحرف الملوّن", l4listen: "اسمع المقطع", l4haraka: "اسمع الحركة", l4word: "المقطع الملوّن" };
+/* ---------- «اقرأ أنت»: التصحيح الآلي للقراءة (asr.js، يشغّله المدير من «بنك الأصوات») ----------
+   الدرس 1 و2: يرى الحرف ويقول اسمه · الدرس 3: اسم الحرف الملوّن في الكلمة · الدرس 4: يقرأ الكلمة بحركاتها */
+const asrOn = () => !!(window.ASR && ASR.supported() && !TEACHER && ((DB.feat && DB.feat.asr) || /[?&]asr\b/.test(location.search)));
+const READ_SET = {
+  1: () => "بتجدرسمن".split("").map(byChar),
+  2: () => "خصضغطقظ".split("").map(byChar),
+  3: () => ["ب", "ت", "ج", "خ", "د", "ر", "س", "م"].map(c => { const r = L3_ROWS.find(x => x.t === c); return { r, w: r.words[0] }; }),
+  4: () => ["أَكَلَ", "فَعَلَ", "ذَهَبَ", "وَجَدَ", "سَمِعَ", "عَلِمَ", "رُسُلُ", "قُرِئَ"]
+};
+const readItems = (n) => (READ_SET[n] ? READ_SET[n]() : []).map(x => n === 4 ? { key: x, word: x }
+  : n === 3 ? { key: x.r.t + ":" + x.w, L: byChar(x.r.t), r: x.r, w: x.w } : { key: x.c, L: x });
+const readDone = (n) => { if (!P) return []; P.read = P.read || {}; return (P.read[n] = P.read[n] || []); };
+// ما يُعرض للطالب، وكيف يُسمع النموذج الصحيح
+const readShow = (it) => it.word ? `<div class="target rdword">${unitsHtml(unitsOf(it.word), -1, true)}</div>`
+  : it.r ? `<div class="word-target">${hlWord(it.w, it.L.c)}</div><p class="rdq">ما اسم الحرف الملوّن؟</p>`
+  : `<div class="target rdword rdletter">${it.L.c}</div><p class="rdq">ما اسم هذا الحرف؟</p>`;
+const readListen = (it) => it.word ? spellH(it.word, null, null) : sayLetter(it.L);
+// الحكم: الكلمة بين صيغها بحركات أخرى، أو اسم الحرف بين أسماء الحروف كلها (مع تسامح في المتقاربين مثل ق/ك)
+async function readJudge(pcm, it) {
+  if (it.word) return ASR.judge(pcm, it.word);
+  const names = LETTERS.map(l => l.say), r = await ASR.rank(pcm, names), me = r.find(x => x.v === it.L.say);
+  const ok = r[0].v === it.L.say || (r[1] === me && r[0].lp - me.lp < 2.5);
+  return { ok, heard: r[0].v, letter: "" };
+}
+const readFail = (it, J) => it.word ? (J.letter ? `انتبه لحركة حرف «${J.letter}»` : "") : `هذا حرف «${it.L.name}»`;
+// صندوق القراءة: تحميل الأداة (مرة واحدة) ← زر «اقرأ» ← تسجيل 3 ثوانٍ ← حكم
+function readBox(el, it, onJudge) {
+  const me = screen, alive = () => screen === me && el.isConnected;
+  const show = (h) => { if (alive()) el.innerHTML = h; return alive(); };
+  const ready = (extra) => { if (show(`${extra || ""}<button class="go small" data-rb="go">${ic("mic")} اقرأ الآن</button>`)) el.querySelector('[data-rb="go"]').onclick = rec; };
+  const rec = async () => {
+    stopAudio(); spellToken++;
+    if (!show(`<p class="rmnow">${ic("mic")} اقرأ...</p><div class="rmbar"><i></i></div>`)) return;
+    const bar = el.querySelector(".rmbar i");
+    try {
+      const { pcm } = await ASR.record(3000, p => { if (bar) bar.style.width = (p * 100) + "%"; });
+      if (!show(`<p class="rmnow">${ic("listen")} أستمع إلى قراءتك...</p>`)) return;
+      const J = await readJudge(pcm, it);
+      if (alive()) onJudge(J, ready);
+    } catch (e) { ready(`<p class="rmres">${e && e.name === "NotAllowedError" ? "اسمح للموقع باستعمال الميكروفون ثم حاول." : "تعذّر التسجيل على هذا الجهاز."}</p>`); }
+  };
+  const load = () => {
+    if (!show(`<p class="rmnow">جارٍ تجهيز أداة التصحيح...</p><div class="rmbar"><i></i></div>`)) return;
+    const bar = el.querySelector(".rmbar i");
+    ASR.load((L, S) => { if (bar) bar.style.width = (100 * L / S) + "%"; })
+      .then(() => { DB.asrReady = true; save(); ready(); })
+      .catch(() => { if (show(`<p class="rmres">تعذّر تجهيز أداة التصحيح. تأكّد من الإنترنت ثم حاول.</p><button class="go small ghost" data-rb="dl">حاول مرة أخرى</button>`)) el.querySelector('[data-rb="dl"]').onclick = load; });
+  };
+  if (ASR.loaded()) return ready();
+  show(`<p class="rmnow">...</p>`);
+  ASR.cached().then(c => {
+    if (c) return load();
+    if (show(`<p class="muted rdnote">أداة التصحيح تُحمَّل مرة واحدة (${ASR.SIZE_MB} ميغا)، ويُفضّل أن يكون ذلك على Wi-Fi.</p><button class="go small" data-rb="dl">حمّلها الآن</button>`))
+      el.querySelector('[data-rb="dl"]').onclick = load;
+  });
+}
+// شاشة «اقرأ أنت» (اختيارية لا تقفل شيئاً)
+function Read() {
+  const n = CUR, items = readItems(n), done = readDone(n);
+  if (screen.k == null) { const k = items.findIndex(it => done.indexOf(it.key) < 0); screen.k = k < 0 ? 0 : k; }
+  const it = items[screen.k];
+  let html = bar("اقرأ أنت", "lesson", `<span class="pill">${done.filter(k => items.some(i => i.key === k)).length} من ${items.length}</span>`);
+  html += `<div class="learn">
+    <p class="muted rdnote">${n === 4 ? "اقرأ الكلمة بصوتك" : n === 3 ? "قل اسم الحرف الملوّن" : "قل اسم الحرف"}، وأداة التصحيح تسمعك. يمكنك أن تسمع القراءة الصحيحة أولاً.</p>
+    ${readShow(it)}
+    <div class="navrow">
+      <button class="arrow" id="rprev" aria-label="السابق" ${screen.k === 0 ? "disabled" : ""}>›</button>
+      <button class="speak" id="rsay" aria-label="استمع">${ic("speaker")}</button>
+      <button class="arrow" id="rnext" aria-label="التالي" ${screen.k === items.length - 1 ? "disabled" : ""}>‹</button>
+    </div>
+    <div class="readme" id="rbox" aria-live="polite"></div>
+    <div class="strip">${items.map((x, k) => `<button class="chip ${done.indexOf(x.key) >= 0 ? "seen" : ""} ${k === screen.k ? "cur" : ""}" data-k="${k}">${x.word ? x.word : x.L.c}</button>`).join("")}</div>
+  </div>`;
+  $app.innerHTML = html;
+  const goK = (k) => { stopAudio(); screen.k = k; render(); };
+  document.getElementById("rprev").onclick = () => goK(screen.k - 1);
+  document.getElementById("rnext").onclick = () => goK(screen.k + 1);
+  document.getElementById("rsay").onclick = () => { stopAudio(); readListen(it); };
+  $app.querySelectorAll(".strip .chip").forEach(b => b.onclick = () => goK(+b.dataset.k));
+  const box = document.getElementById("rbox");
+  readBox(box, it, (J, again) => {
+    if (J.ok) {
+      sfx("ok"); if (done.indexOf(it.key) < 0) { done.push(it.key); addPoints(1); save(); }
+      const chip = $app.querySelector(`.strip .chip[data-k="${screen.k}"]`); if (chip) chip.classList.add("seen");
+      const pill = $app.querySelector(".bar .pill"); if (pill) pill.textContent = done.filter(k => items.some(i => i.key === k)).length + " من " + items.length;
+      box.innerHTML = `<p class="rmres good">أحسنت! ✓</p>${screen.k < items.length - 1 ? `<button class="go small gold" id="rgo">الكلمة التالية ‹</button>` : ""}`;
+      const g = document.getElementById("rgo"); if (g) { if (it.L) g.textContent = "الحرف التالي ‹"; g.onclick = () => goK(screen.k + 1); }
+    } else {
+      sfx("bad");
+      const tip = readFail(it, J), me = screen;
+      box.innerHTML = `<p class="rmres bad">اسمع وأعد${tip ? "<br>" + tip : ""}</p>`;
+      setTimeout(() => { if (screen !== me) return; Promise.resolve(readListen(it)).then(() => { if (screen === me && box.isConnected) again(`<p class="rmres bad">اسمع وأعد${tip ? "<br>" + tip : ""}</p>`); }); }, 600);
+    }
+  });
+}
+// سؤال قراءة في الاختبار: يُستبدل بسؤال عادي إن لم يستطع الطالب القراءة
+const qRead = (n, it, alt) => ({ read: it, hint: "read", alt, ask: readShow(it), speak: () => {}, opts: [], ans: it.key, key: `اقرأ «${it.word || it.L.name}»` });
+function withRead(n, questions) {
+  if (!asrOn() || !DB.asrReady || !READ_SET[n]) return questions;
+  const its = pick(readItems(n), 2), qs = questions.slice();
+  its.forEach((it, k) => { const at = qs.length - 1 - k * 3, alt = qs[at]; qs[at] = qRead(n, it, alt); });
+  return qs;
+}
+
 const qKey = (Q) => Q.key || `${QKEY[Q.hint] || Q.hint} «${Q.ans}»`;
 function Quiz() {
   const { cfg } = screen;
@@ -2438,6 +2551,7 @@ function Quiz() {
   html += `<div class="progress"><i style="width:${pct}%"></i></div>`;
   html += hint(cfg.mode === "test" ? "test" : Q.hint);
   html += `<div class="ask">${Q.ask}<button class="speak ${Q.ask.includes("askic") ? "" : "small"}" id="rep" aria-label="أعد الصوت">${ic("speaker")}</button></div>`;
+  if (Q.read) return QuizRead(cfg, Q, html);
   const cols = Q.cols || (Q.opts.length === 3 ? 3 : 2);
   html += `<div class="opts ${cols === 3 ? "three" : ""}" id="opts">${Q.opts.map((o, i) =>
     `<button class="opt ${o.cls}" data-i="${i}">${o.html}</button>`).join("")}</div>`;
@@ -2478,6 +2592,26 @@ function Quiz() {
     if (screen.q + 1 < cfg.questions.length) { screen.q++; screen.firstTry = true; screen.answered = false; stopAudio(); render(); }
     else finish(cfg, screen.score, cfg.questions.length, screen.answers);
   }
+}
+
+function QuizRead(cfg, Q, html) {
+  html = html.replace(/<button class="speak[^"]*" id="rep"[^>]*>[\s\S]*?<\/button>/, "");
+  html += `<div class="readme" id="rbox" aria-live="polite"></div><button class="go small ghost" id="rskip">لا أستطيع القراءة الآن</button>`;
+  $app.innerHTML = html;
+  const me = screen, box = document.getElementById("rbox");
+  const next = () => { if (screen !== me || screen.name !== "quiz") return; spellToken++;
+    if (screen.q + 1 < cfg.questions.length) { screen.q++; screen.firstTry = true; screen.answered = false; stopAudio(); render(); }
+    else finish(cfg, screen.score, cfg.questions.length, screen.answers); };
+  document.getElementById("rskip").onclick = () => { stopAudio(); cfg.questions[screen.q] = Q.alt; render(); };
+  if (screen.q === 0 && !screen.introDone && cfg.intro && cfg.intro.length) { screen.introDone = true; sayChain(cfg.intro, () => screen === me); }
+  readBox(box, Q.read, (J, again) => {
+    const sk = document.getElementById("rskip"); if (sk) sk.remove();
+    if (!screen.answered) { screen.answered = true; (screen.answers = screen.answers || []).push([qKey(Q), J.ok ? 1 : 0]); }
+    if (J.ok) { if (screen.firstTry) screen.score++; sfx("ok"); box.innerHTML = `<p class="rmres good">أحسنت! ✓</p>`; setTimeout(next, 1100); }
+    else { sfx("bad"); screen.firstTry = false; const tip = readFail(Q.read, J);
+      box.innerHTML = `<p class="rmres bad">الصحيح: «${Q.read.word || Q.read.L.name}»${tip && Q.read.word ? "<br>" + tip : ""}</p>`;
+      Promise.resolve(readListen(Q.read)).then(() => setTimeout(next, 700)); }
+  });
 }
 
 function finish(cfg, score, total, answers) {
@@ -2736,6 +2870,7 @@ function startLessonTest(n) {
     ...Array.from({ length: 3 }, () => qHName(randL4(), pick(HARAKAT, 1)[0])),
     ...Array.from({ length: 3 }, () => qHInWord(2))]);
   else questions = shuffle([...pick(L3_ROWS, 6).map(qShape), ...pick(L3_ROWS, 4).map(qWordHas)]);
+  questions = withRead(n, questions);
   startQuiz({ title: "اختبار الدرس " + ORDINALS[n - 1], mode: "test", back: "lesson", lesson: n, questions });
 }
 
