@@ -31,22 +31,13 @@
 <body>
 <main>
   <h1>تجربة التصحيح الآلي (صفحة تجريبية)</h1>
-  <p class="muted">نموذج تعرّف على الكلام يعمل داخل جهازك؛ الصوت لا يُرسل إلى أي مكان. يُحمَّل النموذج أول مرة فقط.</p>
+  <p class="muted">نموذج «ترتيل» القرآني يعمل داخل جهازك، ويقارن قراءتك بالكلمة وبصيغها بحركات أخرى؛ الصوت لا يُرسل إلى أي مكان. يُحمَّل النموذج أول مرة فقط.</p>
 
   <div class="box">
-    <div class="row">
-      <label>النموذج:
-        <select id="model">
-          <option value="onnx-community/whisper-tiny">صغير جداً (~40 ميغا، أسرع)</option>
-          <option value="onnx-community/whisper-base" selected>صغير (~80 ميغا)</option>
-          <option value="onnx-community/whisper-small">متوسط (~250 ميغا، أدق وأبطأ)</option>
-        </select>
-      </label>
-      <input id="custom" placeholder="أو اسم نموذج آخر" style="flex:1;min-width:160px" dir="ltr">
-      <button id="load">تحميل النموذج</button>
-    </div>
+    <div class="row"><b>النموذج: ترتيل (قرآني، يميّز الحركات) ~71 ميغا</b>
+      <button id="load">تحميل النموذج</button></div>
     <div class="bar" style="margin-top:8px"><i id="lbar"></i></div>
-    <p class="muted" id="lmsg">لم يُحمَّل بعد.</p>
+    <p class="muted" id="lmsg">لم يُحمَّل بعد. يُحمَّل مرة واحدة ثم يبقى في المتصفح.</p>
   </div>
 
   <div class="box">
@@ -71,7 +62,7 @@
 
   <div class="box">
     <b>النتائج</b> <span class="muted" id="acc"></span>
-    <table><thead><tr><th>الكلمة</th><th>سمع النموذج</th><th>التشابه</th><th>حكم النموذج</th><th>قراءتك</th></tr></thead><tbody id="log"></tbody></table>
+    <table><thead><tr><th>الكلمة</th><th>الأقرب لما سمع</th><th>الفارق</th><th>حكم النموذج</th><th>قراءتك</th></tr></thead><tbody id="log"></tbody></table>
     <p class="muted">بعد 10 كلمات أو أكثر (بعضها صحيح وبعضها خطأ عمداً) انسخ الملخّص وأرسله.</p>
     <textarea id="sum" readonly></textarea>
     <button class="ghost" id="copy">نسخ الملخّص</button>
@@ -94,31 +85,45 @@ const results = [];
 $("wordlists").innerHTML = WORDS.map((l, i) => `<div class="muted" style="margin-top:6px">${NAMES[i]}</div><div class="words">${l.map(w => `<button data-w="${w}">${w}</button>`).join("")}</div>`).join("");
 document.querySelectorAll("[data-w]").forEach(b => b.onclick = () => pick(b.dataset.w));
 
-// تطبيع النص العربي: حذف التشكيل والتطويل، وتوحيد الهمزات والألف والتاء المربوطة والياء
-const norm = (s) => String(s || "").replace(/[ً-ٰٟۖ-ۭـ]/g, "")
-  .replace(/[أإآٱ]/g, "ا").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/ى/g, "ي").replace(/ة/g, "ه")
-  .replace(/[^ء-ي ]/g, " ").replace(/\s+/g, " ").trim();
-function lev(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
-  for (let j = 1; j <= n; j++) d[0][j] = j;
-  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
-  return d[m][n]; }
-// أفضل تشابه بين الكلمة المطلوبة وأي جزء مما سُمع (قد يضيف النموذج كلمات)
-function score(target, heard) { const t = norm(target).replace(/ /g, ""), h = norm(heard); if (!t || !h) return 0;
-  const parts = [h.replace(/ /g, ""), ...h.split(" ")]; let best = 0;
-  parts.forEach(p => { const s = 1 - lev(t, p) / Math.max(t.length, p.length); if (s > best) best = s; }); return best; }
+const MODEL = "tarteel-base-quran", PREFIX = [50258, 50272, 50359, 50363], EOS = 50257, H = ["َ", "ِ", "ُ"];
+let T = null, proc = null, tok = null;
+// المتغيّرات: الكلمة نفسها مع تغيير حركة حرف واحد (مع كتابة الهمزة على الألف أو تحتها)
+function variants(w) {
+  const L = [...w.matchAll(/(\S)([َُِ])/g)].map(m => [m[1], m[2]]);
+  const fix = (c, h) => (c === "أ" || c === "إ") ? (h === "ِ" ? "إ" : "أ") : c;
+  const out = new Map([[w, -1]]);
+  L.forEach((_, i) => H.forEach(h => { if (h === L[i][1]) return; out.set(L.map(([c, x], j) => j === i ? fix(c, h) + h : c + x).join(""), i); }));
+  return { list: [...out.keys()], pos: out, letters: L };
+}
+async function scoreAll(pcm, word) {
+  const { input_features } = await proc(pcm);
+  let enc = null;
+  try { const e = await asr.sessions.model.run({ input_features: input_features.ort_tensor }); enc = new T.Tensor(e.last_hidden_state); } catch (e) {}
+  const V = variants(word), res = [];
+  for (const v of V.list) {
+    const ids = [...PREFIX, ...tok.encode(v, { add_special_tokens: false }), EOS];
+    const dec = new T.Tensor("int64", BigInt64Array.from(ids.slice(0, -1).map(BigInt)), [1, ids.length - 1]);
+    const r = await asr(enc ? { encoder_outputs: enc, decoder_input_ids: dec } : { input_features, decoder_input_ids: dec });
+    const n = r.logits.dims[2], d = r.logits.data; let lp = 0;
+    for (let k = PREFIX.length - 1; k < ids.length - 1; k++) { let mx = -1e9; for (let j = 0; j < n; j++) if (d[k * n + j] > mx) mx = d[k * n + j];
+      let s = 0; for (let j = 0; j < n; j++) s += Math.exp(d[k * n + j] - mx); lp += d[k * n + ids[k + 1]] - mx - Math.log(s); }
+    res.push({ v, lp, pos: V.pos.get(v) });
+  }
+  res.sort((a, b) => b.lp - a.lp);
+  return { res, letters: V.letters };
+}
 
 $("load").onclick = async () => {
-  modelName = $("custom").value.trim() || $("model").value;
-  $("load").disabled = true; $("lmsg").textContent = "جارٍ تحميل المكتبة...";
+  modelName = MODEL; $("load").disabled = true; $("lmsg").textContent = "جارٍ تحميل المكتبة...";
   try {
-    const { pipeline, env } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3");
-    env.allowLocalModels = false;
-    const files = {};
-    asr = await pipeline("automatic-speech-recognition", modelName, { dtype: "q8", device: "wasm",
-      progress_callback: (p) => { if (p.status === "progress" && p.total) { files[p.file] = [p.loaded, p.total];
-        const v = Object.values(files), L = v.reduce((a, x) => a + x[0], 0), T = v.reduce((a, x) => a + x[1], 0);
-        $("lbar").style.width = (100 * L / T).toFixed(0) + "%"; $("lmsg").textContent = `تحميل ${(L / 1e6).toFixed(0)} من ${(T / 1e6).toFixed(0)} ميغا`; } } });
-    $("lbar").style.width = "100%"; $("lmsg").textContent = "النموذج جاهز: " + modelName + ". اختر كلمة.";
+    T = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3");
+    T.env.allowRemoteModels = false; T.env.allowLocalModels = true; T.env.localModelPath = new URL("models/", location.href).href;
+    const files = {}, progress_callback = (p) => { if (p.status === "progress" && p.total) { files[p.file] = [p.loaded, p.total];
+      const v = Object.values(files), L = v.reduce((a, x) => a + x[0], 0), S = v.reduce((a, x) => a + x[1], 0);
+      $("lbar").style.width = (100 * L / S).toFixed(0) + "%"; $("lmsg").textContent = `تحميل ${(L / 1e6).toFixed(0)} من ${(S / 1e6).toFixed(0)} ميغا`; } };
+    proc = await T.AutoProcessor.from_pretrained(MODEL); tok = await T.AutoTokenizer.from_pretrained(MODEL);
+    asr = await T.WhisperForConditionalGeneration.from_pretrained(MODEL, { dtype: { encoder_model: "q4", decoder_model_merged: "q4" }, device: "wasm", progress_callback });
+    $("lbar").style.width = "100%"; $("lmsg").textContent = "النموذج جاهز. اختر كلمة.";
   } catch (e) { $("lmsg").textContent = "تعذّر التحميل: " + (e && e.message || e); asr = null; }
   $("load").disabled = false;
 };
@@ -149,10 +154,11 @@ $("rec").onclick = async () => {
   try {
     const pcm = await record(3000);
     $("res").textContent = "يستمع النموذج..."; const t0 = performance.now();
-    const out = await asr(pcm, { language: "arabic", task: "transcribe" });
-    const heard = (out && out.text || "").trim(), s = score(cur, heard), ok = s >= THRESH, sec = ((performance.now() - t0) / 1000).toFixed(1);
-    $("res").innerHTML = `${ok ? `<b class="good">أحسنت!</b>` : `<b class="bad">اسمع وأعد</b>`}<br><span class="muted">سمع النموذج: «${heard || "لا شيء"}» · التشابه ${(s * 100).toFixed(0)}٪ · ${sec} ث</span>`;
-    pending = { w: cur, heard, s, ok, sec }; $("judge").hidden = false; $("replay").disabled = false;
+    const { res, letters } = await scoreAll(pcm, cur), top = res[0], me = res.find(r => r.v === cur);
+    const ok = top.v === cur, gap = me.lp - top.lp, sec = ((performance.now() - t0) / 1000).toFixed(1);
+    const hint = ok ? "" : `<br>انتبه لحركة حرف «${letters[top.pos][0]}»`;
+    $("res").innerHTML = `${ok ? `<b class="good">أحسنت!</b>` : `<b class="bad">اسمع وأعد</b>${hint}`}<br><span class="muted">الأقرب لما سمع: «${top.v}» · ${sec} ث</span>`;
+    pending = { w: cur, heard: top.v, s: gap, ok, sec }; $("judge").hidden = false; $("replay").disabled = false;
   } catch (e) { $("res").textContent = e && e.name === "NotAllowedError" ? "اسمح للموقع باستعمال الميكروفون ثم حاول." : "تعذّر: " + (e && e.message || e); }
   $("rec").disabled = false;
 };
@@ -162,11 +168,11 @@ document.querySelectorAll("[data-j]").forEach(b => b.onclick = () => {
   document.querySelector(`[data-w="${pending.w}"]`).classList.add("done"); pending = null; $("judge").hidden = true; show();
 });
 function show() {
-  $("log").innerHTML = results.map(r => `<tr><td>${r.w}</td><td>${r.heard || "—"}</td><td>${(r.s * 100).toFixed(0)}٪</td><td>${r.ok ? "أحسنت" : "أعد"}</td><td>${r.real ? "صحيحة" : "خطأ"}</td></tr>`).join("");
+  $("log").innerHTML = results.map(r => `<tr><td>${r.w}</td><td>${r.heard || "—"}</td><td>${r.s.toFixed(1)}</td><td>${r.ok ? "أحسنت" : "أعد"}</td><td>${r.real ? "صحيحة" : "خطأ"}</td></tr>`).join("");
   const right = results.filter(r => r.ok === r.real).length;
   $("acc").textContent = results.length ? `— النموذج أصاب ${right} من ${results.length}` : "";
   $("sum").value = `تجربة التصحيح الآلي · ${modelName} · ${navigator.userAgent.match(/\(([^)]+)\)/)?.[1] || ""}\nأصاب ${right} من ${results.length}\n` +
-    results.map(r => `${r.w} | سمع: ${r.heard || "-"} | ${(r.s * 100).toFixed(0)}% | النموذج: ${r.ok ? "صح" : "خطأ"} | الحقيقة: ${r.real ? "صح" : "خطأ"} | ${r.sec}ث`).join("\n");
+    results.map(r => `${r.w} | سمع: ${r.heard || "-"} | ${r.s.toFixed(1)} | النموذج: ${r.ok ? "صح" : "خطأ"} | الحقيقة: ${r.real ? "صح" : "خطأ"} | ${r.sec}ث`).join("\n");
 }
 $("copy").onclick = () => { $("sum").select(); navigator.clipboard?.writeText($("sum").value); $("copy").textContent = "نُسخ"; };
 </script>
