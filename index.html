@@ -2457,13 +2457,18 @@ function spellSteps(w) {
 }
 async function spellJudge(pcm, st) {
   if (st.join) return ASR.judge(pcm, st.join);
-  const piece = (L, H) => `${L.say} ${H.say} ${sylOf(L, H)}`;
-  const others = L4_LETTERS.slice(0, 28).filter(l => l !== st.L).map(l => piece(l, st.H));
-  const cands = [st.text, ...HARAKAT.filter(h => h !== st.H).map(h => piece(st.L, h)), ...others];
-  const r = await ASR.rank(pcm, cands), me = r.find(x => x.v === st.text);
-  const ok = r[0] === me || (r[1] === me && r[0].lp - me.lp < 2.5);
-  const wrongH = !ok && HARAKAT.find(h => h !== st.H && r[0].v === piece(st.L, h));
-  return { ok, tip: ok ? "" : wrongH ? `الحركة «${st.H.name}» لا «${wrongH.name}»` : `هذا حرف «${st.L.name}»` };
+  // الخيارات: الصحيح، وحركة أخرى (متّسقة أو مخلوطة: «ذال فتحة ذِ»، «ذال كسرة ذَ»)، وحرف آخر بالحركة نفسها
+  const piece = (L, H, h2) => `${L.say} ${H.say} ${sylOf(L, h2 || H)}`;
+  const cands = [st.text], why = {};
+  const add = (t, w) => { if (cands.indexOf(t) < 0) { cands.push(t); why[t] = w; } };
+  HARAKAT.filter(h => h !== st.H).forEach(h => {
+    add(piece(st.L, h), `هذه «${st.H.name}»: ${sylOf(st.L, st.H)}`);
+    add(piece(st.L, st.H, h), `انتبه: ${st.H.name} تُقرأ ${sylOf(st.L, st.H)} لا ${sylOf(st.L, h)}`);
+    add(piece(st.L, h, st.H), `اسم الحركة «${st.H.name}»`);
+  });
+  L4_LETTERS.slice(0, 28).filter(l => l !== st.L).forEach(l => add(piece(l, st.H), `هذا حرف «${st.L.name}»`));
+  const r = await ASR.rank(pcm, cands), ok = r[0].v === st.text;   // التهجئة: بلا تسامح
+  return { ok, tip: ok ? "" : why[r[0].v] || "" };
 }
 const spellListen = (st) => st.join ? (async () => { const tok = spellToken; for (const u of st.us) { if (tok !== spellToken) return; if (u.L && u.H) await playFile(l4File(u.L, u.H, true)); } })() : sayFull(st.L, st.H);
 const readFail = (it, J) => it.word ? (J.letter ? `انتبه لحركة حرف «${J.letter}»` : "") : `هذا حرف «${it.L.name}»`;
