@@ -70,6 +70,7 @@
 </main>
 <footer>من إنشاء م. كريم عادل اللوح · Created by Eng. Kareem Adel Allouh</footer>
 
+<script src="asr.js"></script>
 <script type="module">
 const WORDS = [
   ["أَكَلَ","فَعَلَ","نَزَعَ","ذَهَبَ","حَسَدَ","وَجَدَ","وَهَبَ","وَلَدَ","جَعَلَ","سَبَقَ","نَظَرَ","دَخَلَ","فَرَضَ","صَدَفَ","طَرَقَ","غَلَبَ","بَسَطَ","أَخَذَ","ظَهَرَ","وَقَذَفَ"],
@@ -85,80 +86,30 @@ const results = [];
 $("wordlists").innerHTML = WORDS.map((l, i) => `<div class="muted" style="margin-top:6px">${NAMES[i]}</div><div class="words">${l.map(w => `<button data-w="${w}">${w}</button>`).join("")}</div>`).join("");
 document.querySelectorAll("[data-w]").forEach(b => b.onclick = () => pick(b.dataset.w));
 
-const MODEL = "tarteel-base-quran", PREFIX = [50258, 50272, 50359, 50363], EOS = 50257, H = ["َ", "ِ", "ُ"];
-let T = null, proc = null, tok = null;
-// المتغيّرات: الكلمة نفسها مع تغيير حركة حرف واحد (مع كتابة الهمزة على الألف أو تحتها)
-function variants(w) {
-  const L = [...w.matchAll(/(\S)([َُِ])/g)].map(m => [m[1], m[2]]);
-  const fix = (c, h) => (c === "أ" || c === "إ") ? (h === "ِ" ? "إ" : "أ") : c;
-  const out = new Map([[w, -1]]);
-  L.forEach((_, i) => H.forEach(h => { if (h === L[i][1]) return; out.set(L.map(([c, x], j) => j === i ? fix(c, h) + h : c + x).join(""), i); }));
-  return { list: [...out.keys()], pos: out, letters: L };
-}
-async function scoreAll(pcm, word) {
-  const { input_features } = await proc(pcm);
-  let enc = null;
-  try { const e = await asr.sessions.model.run({ input_features: input_features.ort_tensor }); enc = new T.Tensor(e.last_hidden_state); } catch (e) {}
-  const V = variants(word), res = [];
-  for (const v of V.list) {
-    const ids = [...PREFIX, ...tok.encode(v, { add_special_tokens: false }), EOS];
-    const dec = new T.Tensor("int64", BigInt64Array.from(ids.slice(0, -1).map(BigInt)), [1, ids.length - 1]);
-    const r = await asr(enc ? { encoder_outputs: enc, decoder_input_ids: dec } : { input_features, decoder_input_ids: dec });
-    const n = r.logits.dims[2], d = r.logits.data; let lp = 0;
-    for (let k = PREFIX.length - 1; k < ids.length - 1; k++) { let mx = -1e9; for (let j = 0; j < n; j++) if (d[k * n + j] > mx) mx = d[k * n + j];
-      let s = 0; for (let j = 0; j < n; j++) s += Math.exp(d[k * n + j] - mx); lp += d[k * n + ids[k + 1]] - mx - Math.log(s); }
-    res.push({ v, lp, pos: V.pos.get(v) });
-  }
-  res.sort((a, b) => b.lp - a.lp);
-  return { res, letters: V.letters };
-}
-
 $("load").onclick = async () => {
-  modelName = MODEL; $("load").disabled = true; $("lmsg").textContent = "جارٍ تحميل المكتبة...";
+  modelName = "tarteel-base-quran"; $("load").disabled = true; $("lmsg").textContent = "جارٍ تحميل المكتبة...";
   try {
-    T = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3");
-    T.env.allowRemoteModels = false; T.env.allowLocalModels = true; T.env.localModelPath = new URL("models/", location.href).href;
-    const files = {}, progress_callback = (p) => { if (p.status === "progress" && p.total) { files[p.file] = [p.loaded, p.total];
-      const v = Object.values(files), L = v.reduce((a, x) => a + x[0], 0), S = v.reduce((a, x) => a + x[1], 0);
-      $("lbar").style.width = (100 * L / S).toFixed(0) + "%"; $("lmsg").textContent = `تحميل ${(L / 1e6).toFixed(0)} من ${(S / 1e6).toFixed(0)} ميغا`; } };
-    proc = await T.AutoProcessor.from_pretrained(MODEL); tok = await T.AutoTokenizer.from_pretrained(MODEL);
-    asr = await T.WhisperForConditionalGeneration.from_pretrained(MODEL, { dtype: { encoder_model: "q4", decoder_model_merged: "q4" }, device: "wasm", progress_callback });
-    $("lbar").style.width = "100%"; $("lmsg").textContent = "النموذج جاهز. اختر كلمة.";
+    await ASR.load((L, S) => { $("lbar").style.width = (100 * L / S).toFixed(0) + "%"; $("lmsg").textContent = `تحميل ${(L / 1e6).toFixed(0)} من ${(S / 1e6).toFixed(0)} ميغا`; });
+    asr = true; $("lbar").style.width = "100%"; $("lmsg").textContent = "النموذج جاهز. اختر كلمة.";
   } catch (e) { $("lmsg").textContent = "تعذّر التحميل: " + (e && e.message || e); asr = null; }
   $("load").disabled = false;
 };
 
 function pick(w) { cur = w; $("trial").hidden = false; $("tw").textContent = w; $("res").textContent = ""; $("judge").hidden = true; $("replay").disabled = true; $("rbar").style.width = "0"; $("trial").scrollIntoView({ behavior: "smooth" }); }
 
-async function record(ms) {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
-  const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", ""].find(t => !t || MediaRecorder.isTypeSupported(t));
-  const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined), chunks = [];
-  mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  const done = new Promise(r => mr.onstop = r);
-  mr.start(); const t0 = Date.now();
-  const tick = setInterval(() => { $("rbar").style.width = Math.min(100, 100 * (Date.now() - t0) / ms) + "%"; }, 80);
-  await new Promise(r => setTimeout(r, ms)); mr.stop(); await done; clearInterval(tick);
-  stream.getTracks().forEach(t => t.stop());
-  const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
-  if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl); lastBlobUrl = URL.createObjectURL(blob);
-  const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
-  const buf = await ctx.decodeAudioData(await blob.arrayBuffer()); ctx.close();
-  return buf.getChannelData(0);
-}
-
 $("rec").onclick = async () => {
   if (!asr) { $("res").textContent = "حمّل النموذج أولاً (الصندوق في الأعلى)."; return; }
   if (!cur) return;
   $("rec").disabled = true; $("res").textContent = "اقرأ الآن...";
   try {
-    const pcm = await record(3000);
+    const { pcm, blob } = await ASR.record(3000, (p) => { $("rbar").style.width = (p * 100) + "%"; });
+    if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl); lastBlobUrl = URL.createObjectURL(blob);
     $("res").textContent = "يستمع النموذج..."; const t0 = performance.now();
-    const { res, letters } = await scoreAll(pcm, cur), top = res[0], me = res.find(r => r.v === cur);
-    const ok = top.v === cur, gap = me.lp - top.lp, sec = ((performance.now() - t0) / 1000).toFixed(1);
-    const hint = ok ? "" : `<br>انتبه لحركة حرف «${letters[top.pos][0]}»`;
-    $("res").innerHTML = `${ok ? `<b class="good">أحسنت!</b>` : `<b class="bad">اسمع وأعد</b>${hint}`}<br><span class="muted">الأقرب لما سمع: «${top.v}» · ${sec} ث</span>`;
-    pending = { w: cur, heard: top.v, s: gap, ok, sec }; $("judge").hidden = false; $("replay").disabled = false;
+    const J = await ASR.judge(pcm, cur), me = J.ranking.find(r => r.v === cur);
+    const ok = J.ok, gap = me.lp - J.ranking[0].lp, sec = ((performance.now() - t0) / 1000).toFixed(1);
+    const hint = ok ? "" : `<br>انتبه لحركة حرف «${J.letter}»`;
+    $("res").innerHTML = `${ok ? `<b class="good">أحسنت!</b>` : `<b class="bad">اسمع وأعد</b>${hint}`}<br><span class="muted">الأقرب لما سمع: «${J.heard}» · ${sec} ث</span>`;
+    pending = { w: cur, heard: J.heard, s: gap, ok, sec }; $("judge").hidden = false; $("replay").disabled = false;
   } catch (e) { $("res").textContent = e && e.name === "NotAllowedError" ? "اسمح للموقع باستعمال الميكروفون ثم حاول." : "تعذّر: " + (e && e.message || e); }
   $("rec").disabled = false;
 };
