@@ -1028,7 +1028,7 @@ function play(file, text) {
   stopAudio();
   return new Promise(res => {
     if (!file || missing.has(file)) return tts(text).then(res);
-    const a = new Audio(file); cur = a;
+    const a = new Audio(audioBlobs.get(file) || file); cur = a;
     let done = false;
     // الملف غير موجود أو تالف فقط ← صوت آلي. أما مقاطعة التشغيل (ضغط سريع على حرف آخر) أو منع المتصفح
     // فلا تُعدّ فقداناً للملف، وإلا صار الحرف بالصوت الآلي طوال الجلسة
@@ -1042,11 +1042,19 @@ function play(file, text) {
 // عنصر صوت واحد يُعاد استعماله لكل الملفات: الجوال (خاصة الآيفون) يسمح بتشغيله متتابعاً بعد أول لمسة،
 // أما إنشاء عنصر جديد لكل مقطع فيُمنع إن لم يكن مع لمسة (فكان ربط المقاطع أَ ← أَكَ ← أَكَلَ لا يُسمع)
 const fileEl = new Audio(); fileEl.preload = "auto";
+// تحميل مسبق: أصوات الدرس تُجلب إلى الذاكرة عند فتحه، فيبدأ الصوت فور الضغط دون انتظار التحميل
+const audioBlobs = new Map(), warming = new Set();
+function warmAudio(urls) {
+  urls.forEach(u => {
+    if (!u || warming.has(u) || missing.has(u)) return; warming.add(u);
+    fetch(u).then(r => r.ok ? r.blob() : null).then(b => { if (b) audioBlobs.set(u, URL.createObjectURL(b)); }).catch(() => warming.delete(u));
+  });
+}
 function playFile(file) {
   stopAudio();
   return new Promise(res => {
     if (!file || missing.has(file)) return res(false);
-    const a = fileEl; a.onended = a.onerror = null; a.src = file; cur = a;
+    const a = fileEl; a.onended = a.onerror = null; a.src = audioBlobs.get(file) || file; cur = a;
     let done = false;
     const end = (ok, real) => { if (done) return; done = true; if (!ok && real) missing.add(file); res(ok); };
     a.onended = () => end(true);
@@ -2014,6 +2022,7 @@ function Me() {
   $app.innerHTML = html;
 }
 function Home() {
+  warmAudio(LETTERS.map(L => `audio/letters/${L.id}.mp3`));
   let total = 0;
   for (let n = 1; n <= AVAILABLE; n++) total += starsFor(LP(n).best);
   let html = bar(`<img class="wordmark" src="icons/wordmark-light.svg" alt="رحلة الحروف">`, null,
@@ -2083,6 +2092,7 @@ function bottomNav(on, hasHw) {
 }
 
 function Lesson() {
+  if (CUR === 4) warmAudio(L4_LETTERS.flatMap(l => HARAKAT.flatMap(h => [l4File(l, h), l4File(l, h, true)])));
   const n = CUR, D = LDEF[n], L = LP(n);
   let html = bar("الدرس " + ORDINALS[n - 1] + ": " + LESSONS[n - 1], "home");
   html += teacherBanner() + hint("lesson");
@@ -2256,6 +2266,7 @@ function qWordHas(r) {
 /* --- الدرس الرابع: شبكة المقاطع + كلمات التدريب --- */
 function Stage4() {
   const H = HARAKAT[screen.i], words = L4_WORDS[screen.i];
+  warmAudio(L4_LETTERS.flatMap(l => [l4File(l, H), l4File(l, H, true)]));
   screen.tab = screen.tab || "ltr";
   screen.seenL = screen.seenL || new Set();
   screen.seenW = screen.seenW || new Set();
