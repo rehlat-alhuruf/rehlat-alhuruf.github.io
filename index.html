@@ -1511,6 +1511,12 @@ function render() {
   drawTrails();
   mount3d();
   if (["home", "me"].includes(screen.name) && !TEACHER) loadBoard();
+  // رسائل الإنجاز بصوت الراوي عند العودة إلى الرئيسية: الهدف اليومي، وصندوق هدية المستوى
+  if (["home", "me"].includes(screen.name) && P && !TEACHER) {
+    const gw = giftsWaiting().filter(V => !(P.giftSaid || []).includes(V.n));
+    if (P.sayGoal) { P.sayGoal = false; save(); setTimeout(() => sayP("a_goal"), 600); }
+    else if (gw.length) { P.giftSaid = (P.giftSaid || []).concat(gw.map(V => V.n)); save(); setTimeout(() => sayP("a_gift"), 600); }
+  }
   if (P && !TEACHER && P.remind) saveRemindState();
   // رقم على أيقونة الموقع المثبّت: التمارين الباقية من هدف اليوم
   try { if (navigator.setAppBadge) { const left = P && !TEACHER ? Math.max(0, goalOf() - todayN()) : 0; left ? navigator.setAppBadge(left).catch(() => {}) : navigator.clearAppBadge().catch(() => {}); } } catch (e) {}
@@ -1886,7 +1892,7 @@ function addPoints(n) {
   P.wk.pts += n;
   if (!P.today || P.today.d !== dayKey()) P.today = { d: dayKey(), n: 0 };
   const before = P.today.n; P.today.n++;
-  if (before < goalOf() && P.today.n >= goalOf()) setTimeout(() => { window.FX && FX.confetti(); toast("🎯 أتممت هدفك اليوم! بارك الله فيك"); }, 1900);
+  if (before < goalOf() && P.today.n >= goalOf()) { P.sayGoal = true; setTimeout(() => { window.FX && FX.confetti(); toast("🎯 أتممت هدفك اليوم! بارك الله فيك"); }, 1900); }
 }
 // الحروف التي أخطأ فيها الطالب تعود في «راجع حروفك»
 const LETTER_OF = (c) => LETTERS.find(l => l.c === c);
@@ -1956,7 +1962,7 @@ async function loadBoard() {
     DB.board = DB.board || {}; DB.board[P.id] = j;
     if (j.lastRank >= 1 && j.lastRank <= 3 && j.lastWeek) {
       P.champ = P.champ || [];
-      if (!P.champ.some(c => c.wk === j.lastWeek)) { P.champ.push({ wk: j.lastWeek, r: j.lastRank }); setTimeout(() => { window.FX && FX.confetti(); sfx("badge"); toast(["🥇", "🥈", "🥉"][j.lastRank - 1] + " أنت من أبطال الأسبوع الماضي! تجد وسامك في «إنجازاتي»"); }, 700); }
+      if (!P.champ.some(c => c.wk === j.lastWeek)) { P.champ.push({ wk: j.lastWeek, r: j.lastRank }); setTimeout(() => { window.FX && FX.confetti(); sfx("badge"); toast(["🥇", "🥈", "🥉"][j.lastRank - 1] + " أنت من أبطال الأسبوع الماضي! تجد وسامك في «إنجازاتي»"); sayP("a_champ"); }, 700); }
     }
     save();
     const el = document.getElementById("boardcard"); if (el && screen.name === "me") el.outerHTML = boardHTML(); else if (screen.name === "home") render();
@@ -2022,7 +2028,7 @@ function Me() {
   $app.innerHTML = html;
 }
 function Home() {
-  warmAudio(LETTERS.map(L => `audio/letters/${L.id}.mp3`));
+  warmAudio(LETTERS.map(L => `audio/letters/${L.id}.mp3`).concat(["listen", "same", "pop", "haraka", "colored", "done", "a_goal", "a_gift"].map(k => `audio/prompts/${k}.mp3`)));
   let total = 0;
   for (let n = 1; n <= AVAILABLE; n++) total += starsFor(LP(n).best);
   let html = bar(`<img class="wordmark" src="icons/wordmark-light.svg" alt="رحلة الحروف">`, null,
@@ -2406,7 +2412,16 @@ function l4Practice(i) {
   return shuffle([...pick(L4_LETTERS.slice(0, 28), 3).map(L => qSylListen(L, H)), qHListen(randL4(), H, hs), qHName(randL4(), H)]);
 }
 
-function startQuiz(cfg) { cfg.lesson = cfg.lesson || CUR; go("quiz", { cfg, q: 0, score: 0, firstTry: true, answers: [], answered: false }); }
+// الأصوات الثانوية (audio/prompts): أسماء الدروس والمراحل والألعاب، وتعليمات الأسئلة، ورسائل النتيجة والإنجازات
+const sayP = (k) => playFile(`audio/prompts/${k}.mp3`);
+async function sayChain(keys, still) { for (const k of keys) { if (still && !still()) return false; await sayP(k); } return !still || still(); }
+const INTRO_HINT = { listen: "listen", l4listen: "i_syl", l4haraka: "i_haraka", wordhas: "i_word" };
+function introFor(cfg) {
+  const k = cfg.mode === "game" ? [`g${cfg.lesson || CUR}_${cfg.game}`] : cfg.mode === "test" ? ["test"] : cfg.mode === "review" ? ["review"] : [];
+  const h = (cfg.questions[0] || {}).hint; if (INTRO_HINT[h]) k.push(INTRO_HINT[h]);
+  return k;
+}
+function startQuiz(cfg) { cfg.lesson = cfg.lesson || CUR; cfg.intro = cfg.intro || introFor(cfg); go("quiz", { cfg, q: 0, score: 0, firstTry: true, answers: [], answered: false }); }
 // اسم السؤال في إحصاء «أصعب الأسئلة» (يراه المعلم)
 const QKEY = { listen: "اسمع واختر", same: "طابق الشكل", shape: "الحرف الملوّن", l4listen: "اسمع المقطع", l4haraka: "اسمع الحركة", l4word: "المقطع الملوّن" };
 const qKey = (Q) => Q.key || `${QKEY[Q.hint] || Q.hint} «${Q.ans}»`;
@@ -2425,7 +2440,9 @@ function Quiz() {
 
   const ask = () => Q.speak();
   document.getElementById("rep").onclick = ask;
-  ask();
+  // أول سؤال: اسم اللعبة أو الاختبار وتعليمته أولاً، ثم السؤال
+  if (screen.q === 0 && !screen.introDone && cfg.intro && cfg.intro.length) { screen.introDone = true; const me0 = screen; sayChain(cfg.intro, () => screen === me0 && screen.q === 0).then(ok => { if (ok) ask(); }); }
+  else ask();
   const optsEl = document.getElementById("opts");
   optsEl.querySelectorAll(".opt").forEach(b => b.onclick = () => {
     const ok = Q.opts[+b.dataset.i].k === Q.ans;
@@ -2669,7 +2686,9 @@ function Result() {
       for (let k = 0; k < stars; k++) setTimeout(() => sfx("star", k), 150 + k * 350);
       const fx = 150 + stars * 350;
       if (pass) setTimeout(() => sfx("win"), fx);
-      setTimeout(() => res(true), fx + (pass ? 1300 : 200));
+      // بعد النجوم: رسالة بصوت الراوي حسب النتيجة
+      const msg = cfg.mode !== "test" ? [] : !pass ? ["r_need8", "r_review"] : score >= total ? ["r_perfect", "r_cert"] : ["r_pass", "r_cert"].concat((cfg.lesson || CUR) < AVAILABLE ? ["r_next"] : []);
+      setTimeout(() => { if (screen !== me) return res(false); sayChain(msg, () => screen === me).then(() => res(screen === me)); }, fx + (pass ? 1300 : 200));
     }); }, 300));
   const rt = document.getElementById("retry"); if (rt) rt.onclick = () => startLessonTest(cfg.lesson || CUR);
   // وسام جديد؟
@@ -2677,7 +2696,7 @@ function Result() {
     DB.badgesSeen = DB.badgesSeen || {};
     const got = achieveStats().badges.filter(b => b.ok).map(b => b.t), seen = DB.badgesSeen[P.id] || [];
     const fresh = got.filter(t => seen.indexOf(t) < 0);
-    if (fresh.length) { DB.badgesSeen[P.id] = got; save(); said.then(() => setTimeout(() => { if (screen !== me) return; sfx("badge"); window.FX && FX.confetti(); setTimeout(() => cheer("badge"), 700); toast((fresh.length > 1 ? "🎖️ أوسمة جديدة: " : "🎖️ وسام جديد: ") + fresh.slice(0, 2).join("، ") + (fresh.length > 2 ? " وغيرها" : "") + " — تجدها في «إنجازاتي»"); }, 400)); }
+    if (fresh.length) { DB.badgesSeen[P.id] = got; save(); said.then(() => setTimeout(() => { if (screen !== me) return; sfx("badge"); window.FX && FX.confetti(); setTimeout(() => cheer("badge").then(() => { if (screen === me) sayP("a_badge"); }), 700); toast((fresh.length > 1 ? "🎖️ أوسمة جديدة: " : "🎖️ وسام جديد: ") + fresh.slice(0, 2).join("، ") + (fresh.length > 2 ? " وغيرها" : "") + " — تجدها في «إنجازاتي»"); }, 400)); }
   }
 }
 
@@ -2723,8 +2742,8 @@ $app.addEventListener("click", (e) => {
     if (n > AVAILABLE) return toast("الدرس " + ORDINALS[n - 1] + " قيد الإعداد ✨");
     if (!lessonOpen(n)) return toast("🔒 أنهِ الدرس السابق أولاً، ثم يُفتح الواجب");
     const tr = $app.querySelector(".trail");
-    if (tr) return travel(tr, +tr.dataset.cur, n - 1, () => { CUR = n; go("lesson", { enter: true }); });
-    CUR = n; return go("lesson");
+    if (tr) return travel(tr, +tr.dataset.cur, n - 1, () => { CUR = n; go("lesson", { enter: true }); sayP("lesson" + n); });
+    CUR = n; go("lesson"); return sayP("lesson" + n);
   }
   const kid = e.target.closest("[data-student]");
   if (kid) {
@@ -2737,8 +2756,8 @@ $app.addEventListener("click", (e) => {
     if (!lessonOpen(n)) return toast("🔒 أنهِ الدرس السابق أولاً");
     if (n > AVAILABLE) return toast("الدرس " + ORDINALS[n - 1] + " قيد الإعداد ✨");
     const tr = ls.closest(".trail");
-    if (tr) return travel(tr, +tr.dataset.cur, n - 1, () => { CUR = n; go("lesson", { enter: true }); });
-    CUR = n; return go("lesson");
+    if (tr) return travel(tr, +tr.dataset.cur, n - 1, () => { CUR = n; go("lesson", { enter: true }); sayP("lesson" + n); });
+    CUR = n; go("lesson"); return sayP("lesson" + n);
   }
   const st = e.target.closest("[data-step]");
   if (st && !st.disabled) {
@@ -2747,8 +2766,10 @@ $app.addEventListener("click", (e) => {
     const s = stepsOf(CUR)[idx];
     if (s.kind === "stage") {
       go("stage", { i: s.i });
-      if (CUR === 1) setTimeout(() => sayLetter(STAGES[s.i][0]), 150);
-      if (CUR === 2) setTimeout(() => sayLetter(byChar(L2_STAGES[s.i].letters[0])), 150);
+      const me1 = screen, intro = [`stage${s.i + 1}`].concat(CUR === 4 ? [["h_fatha", "h_kasra", "h_damma"][s.i]] : []);
+      sayChain(intro, () => screen === me1).then(ok => { if (!ok) return;
+        if (CUR === 1) sayLetter(STAGES[s.i][0]);
+        if (CUR === 2) sayLetter(byChar(L2_STAGES[s.i].letters[0])); });
     }
     else if (s.kind === "game") startGame(CUR, s.i);
     else startLessonTest(CUR);
