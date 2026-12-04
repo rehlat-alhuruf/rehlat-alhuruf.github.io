@@ -28,6 +28,8 @@
     // الخطوة الأولى: طريق منقّط يصعد إلى راية
     step: () => `<path d="M33 66 Q42 58 46 52 T58 40" fill="none" stroke="${W}" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 6.5"/>
       <circle cx="33" cy="66" r="3.4" fill="${G}"/><path d="M60 30 V50" stroke="${W}" stroke-width="2.6" stroke-linecap="round"/><path d="M61 30 L72 34.5 L61 39 Z" fill="${G}"/>`,
+    // القارئ: ميكروفون
+    mic: () => `<rect x="42" y="28" width="16" height="28" rx="8" fill="${G}"/><path d="M35 48 Q35 64 50 64 Q65 64 65 48 M50 64 V72 M42 72 H58" fill="none" stroke="${W}" stroke-width="3" stroke-linecap="round"/>`,
     // أذن صاغية: نقطة ينطلق منها موج الصوت
     ear: () => `<circle cx="38" cy="50" r="5" fill="${G}"/>
       <path d="M47 41 Q52 50 47 59 M54 35 Q63 50 54 65 M61 29 Q74 50 61 71" fill="none" stroke="${W}" stroke-width="3" stroke-linecap="round"/>`,

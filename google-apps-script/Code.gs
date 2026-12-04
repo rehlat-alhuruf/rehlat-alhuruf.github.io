@@ -12,7 +12,7 @@
 const ADMIN_USERNAME = "admin";
 const ADMIN_PASSWORD = "غير-هذه-الكلمة";
 
-const VERSION = 17;
+const VERSION = 18;
 const STUDENTS = "الطلاب";
 const EVENTS = "سجل النشاط";
 const TEACHERS = "المعلمون";
@@ -156,6 +156,8 @@ function extraSheet_(name, headers, color) {
   }
   return sh;
 }
+// الإصدار 18: ملاحظات المعلمين على أحكام التصحيح الآلي (بلا صوت)
+const asrFlagSheet_ = () => extraSheet_("ملاحظات التصحيح الآلي", ["الوقت", "المعلم", "الدرس", "المطلوب", "حكم النموذج", "الأقرب لما سمع", "الحكم الصحيح"], "#fde7f0");
 const auditSheet_ = () => extraSheet_(AUDIT, ["الوقت", "المستخدم", "الاسم", "الدور", "العملية", "على", "التفاصيل"], "#ffe2cc");
 const hwSheet_ = () => { const sh = extraSheet_(HOMEWORK, HW_HEADERS, "#e3f7d8"); sh.getRange("A:A").setNumberFormat("@"); sh.getRange("G:G").setNumberFormat("@"); return sh; };
 const answersSheet_ = () => extraSheet_(ANSWERS, ["الوقت", "المعرّف الداخلي", "الحلقة", "النشاط", "السؤال", "صحيح؟ (1/0)"], "#e2f0ff");
@@ -1024,6 +1026,17 @@ function command_(d) {
 
       /* --- سجل التعديلات (للمدير الرئيسي) --- */
       /* --- مزايا يشغّلها المدير أو يوقفها لكل الطلاب (الإصدار 17) --- */
+      case "asr.flag": {
+        const sh = asrFlagSheet_();
+        if (sh.getLastRow() > 5000) return { error: "daily_limit" };
+        sh.appendRow([new Date(), t.name, num_(d.lesson), clean_(d.item, 60), d.ok ? "صحيح" : "خطأ", clean_(d.heard, 80), d.ok ? "خطأ" : "صحيح"]);
+        return { ok: true };
+      }
+      case "asr.flags": needAdmin(); {
+        const sh = asrFlagSheet_(), last = sh.getLastRow();
+        const rows = last > 1 ? sh.getRange(Math.max(2, last - 99), 1, Math.min(100, last - 1), 7).getValues() : [];
+        return { ok: true, items: rows.reverse().map(r => ({ ts: iso_(r[0]), by: String(r[1]), lesson: r[2], item: String(r[3]), said: String(r[4]), heard: String(r[5]) })) };
+      }
       case "features.get": needAdmin(); return { ok: true, features: features_() };
       case "features.set": needMain(); {
         const f = features_();

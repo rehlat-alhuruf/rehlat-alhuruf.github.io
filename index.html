@@ -1476,6 +1476,7 @@ let screen = { name: P ? "home" : "login" };
 function go(name, data, fromHistory) {
   // keepAudio: لا يُقطع الصوت الجاري (مثل اسم الدرس الذي بدأ لحظة الضغط)
   spellToken++; if (!(data && data.keepAudio)) stopAudio();
+  if (screen.name === "read" && name !== "read") readReport(screen);
   const prev = screen.name;
   screen = Object.assign({ name }, data || {});
   // زر «رجوع» في المتصفح يرجع داخل الموقع خطوة خطوة
@@ -2445,6 +2446,24 @@ async function readJudge(pcm, it) {
   const ok = r[0].v === it.L.say || (r[1] === me && r[0].lp - me.lp < 2.5);
   return { ok, heard: r[0].v, letter: "" };
 }
+// نتائج «اقرأ أنت» تُرسل إلى السجل عند مغادرة الشاشة (النتيجة فقط، بلا صوت): أول محاولة لكل كلمة أو حرف
+const readLabel = (it) => it.spell ? `تهجئة «${it.word}»` : it.word ? `اقرأ «${it.word}»` : it.r ? `الحرف الملوّن «${it.L.name}» في «${it.w}»` : `اسم الحرف «${it.L.name}»`;
+function readNote(it, ok) { const r = screen.rres = screen.rres || {}; if (!(it.key in r)) r[it.key] = [readLabel(it), ok ? 1 : 0]; }
+function readReport(sc) {
+  const a = Object.values(sc.rres || {}); if (!a.length || !P || TEACHER) return;
+  report("الدرس " + ORDINALS[CUR - 1] + " — اقرأ أنت", a.filter(x => x[1]).length, a.length, false, a);
+}
+// معاينة المعلم: زر «الحكم خطأ» يرسل الكلمة والحكم (بلا صوت) إلى المدير ليراجع الكلمات ودرجة التسامح
+function flagBtn(box, it, J) {
+  if (!TEACHER || !CFG.backendUrl) return;
+  let c = null; try { c = JSON.parse(sessionStorage.getItem("teacher-cred") || "null"); } catch (e) {}
+  if (!c) return;
+  const b = document.createElement("button"); b.className = "go small ghost"; b.textContent = J.ok ? "الحكم خطأ: قرأتُها خطأ" : "الحكم خطأ: قرأتُها صحيحة";
+  b.onclick = async () => { b.disabled = true;
+    try { const r = await postApi({ action: "asr.flag", user: c.user, pass: c.pass, lesson: CUR, item: it.word || (it.L && it.L.c + " " + (it.w || "")), ok: !!J.ok, heard: J.heard || "" });
+      b.textContent = r && r.ok ? "وصلت الملاحظة، شكراً" : "تعذّر الإرسال"; } catch (e) { b.textContent = "تعذّر الإرسال"; } };
+  box.appendChild(b);
+}
 // التهجئة: «همزة فتحة أَ» ← «كاف فتحة كَ» ← «أَكَ» ← «لام فتحة لَ» ← «أَكَلَ»
 function spellSteps(w) {
   const us = unitsOf(w), out = [];
@@ -2499,7 +2518,8 @@ function readBox(el, it, onJudge) {
   show(`<p class="rmnow">...</p>`);
   ASR.cached().then(c => {
     if (c) return load();
-    if (show(`<p class="muted rdnote">أداة التصحيح تُحمَّل مرة واحدة (${ASR.SIZE_MB} ميغا)، ويُفضّل أن يكون ذلك على Wi-Fi.</p><button class="go small" data-rb="dl">حمّلها الآن</button>`))
+    const cn = navigator.connection, cell = !!(cn && (cn.type === "cellular" || cn.saveData));
+    if (show(`<p class="muted rdnote">أداة التصحيح تُحمَّل مرة واحدة (${ASR.SIZE_MB} ميغا)، ويُفضّل أن يكون ذلك على Wi-Fi.</p>${cell ? `<p class="rmres bad">يبدو أنك على بيانات الجوال. الأفضل أن تنتظر حتى تتصل بـ Wi-Fi.</p>` : ""}<button class="go small ${cell ? "ghost" : ""}" data-rb="dl">${cell ? "حمّلها على كل حال" : "حمّلها الآن"}</button>`))
       el.querySelector('[data-rb="dl"]').onclick = load;
   });
 }
@@ -2529,16 +2549,18 @@ function Read() {
   const box = document.getElementById("rbox");
   if (it.spell) return readSpell(it, box, items, done, goK);
   readBox(box, it, (J, again) => {
+    readNote(it, J.ok);
     if (J.ok) {
       sfx("ok"); if (done.indexOf(it.key) < 0) { done.push(it.key); if (!TEACHER) { addPoints(1); save(); } }
       const chip = $app.querySelector(`.strip .chip[data-k="${screen.k}"]`); if (chip) chip.classList.add("seen");
       const pill = $app.querySelector(".bar .pill"); if (pill) pill.textContent = done.filter(k => items.some(i => i.key === k)).length + " من " + items.length;
       box.innerHTML = `<p class="rmres good">أحسنت! ✓</p>${screen.k < items.length - 1 ? `<button class="go small gold" id="rgo">الكلمة التالية ‹</button>` : ""}`;
       const g = document.getElementById("rgo"); if (g) { if (it.L) g.textContent = "الحرف التالي ‹"; g.onclick = () => goK(screen.k + 1); }
+      flagBtn(box, it, J);
     } else {
       sfx("bad");
       const tip = readFail(it, J), me = screen;
-      box.innerHTML = `<p class="rmres bad">اسمع وأعد${tip ? "<br>" + tip : ""}</p>`;
+      box.innerHTML = `<p class="rmres bad">اسمع وأعد${tip ? "<br>" + tip : ""}</p>`; flagBtn(box, it, J);
       setTimeout(() => { if (screen !== me) return; Promise.resolve(readListen(it)).then(() => { if (screen === me && box.isConnected) again(`<p class="rmres bad">اسمع وأعد${tip ? "<br>" + tip : ""}</p>`); }); }, 600);
     }
   });
@@ -2561,6 +2583,8 @@ function readSpell(it, box, items, done, goK) {
         const { pcm } = await ASR.record(4000, p => { if (bar) bar.style.width = (p * 100) + "%"; });
         if (screen !== me) return; box.innerHTML = `${show}<p class="rmnow">${ic("listen")} أستمع...</p>`;
         const J = await spellJudge(pcm, st); if (screen !== me) return;
+        if (!J.ok) screen.spBad = true;
+        if (J.ok && screen.sp + 1 >= steps.length) { readNote(it, !screen.spBad); screen.spBad = false; }
         if (J.ok) {
           sfx("ok");
           if (screen.sp + 1 < steps.length) { screen.sp++; box.innerHTML = `<p class="rmres good">أحسنت! ✓</p>`; setTimeout(() => { if (screen === me) render(); }, 700); }
@@ -2570,7 +2594,7 @@ function readSpell(it, box, items, done, goK) {
             const g = document.getElementById("rgo"); if (g) g.onclick = () => goK(screen.k + 1); }
         } else {
           sfx("bad"); const tip = J.tip || (J.letter ? `انتبه لحركة حرف «${J.letter}»` : "");
-          box.innerHTML = `<p class="rmres bad">اسمع وأعد${tip ? "<br>" + tip : ""}</p>`;
+          box.innerHTML = `<p class="rmres bad">اسمع وأعد${tip ? "<br>" + tip : ""}</p>`; flagBtn(box, { key: st.text, word: st.say }, J);
           setTimeout(() => { if (screen !== me) return; spellListen(st).then(() => run(`<p class="rmres bad">اسمع وأعد${tip ? "<br>" + tip : ""}</p>`)); }, 500);
         }
       } catch (e) { run(`<p class="rmres">${e && e.name === "NotAllowedError" ? "اسمح للموقع باستعمال الميكروفون ثم حاول." : "تعذّر التسجيل على هذا الجهاز."}</p>`); }
@@ -2740,6 +2764,7 @@ function achieveStats() {
   const perfects = lessons.filter(l => l.best >= 10).length;
   // الأوسمة في مجموعات، وتزيد تلقائياً مع كل درس جديد
   const B = (g, art, arg, t, d, ok, have, need) => ({ g, art, arg, t, d, ok, have, need });
+  const readLessons = Object.keys(READ_SET).filter(n => { const all = readItems(+n), d = (P.read || {})[n] || []; return all.length && all.every(i => d.indexOf(i.key) >= 0); }).length;
   const badges = [
     B("البداية", "step", 0, "الخطوة الأولى", "أنهيت أول مرحلة", stagesDone >= 1),
     B("البداية", "ear", 0, "أذن صاغية", "فزت في أول لعبة", games >= 1),
@@ -2752,6 +2777,7 @@ function achieveStats() {
     ...[1, 3, 5].map(n => B("الواجبات", "task", n, n === 1 ? "التلميذ المجتهد" : n + " واجبات", n === 1 ? "أنجزت واجباً من معلمك" : "أنجزت " + n + " واجبات", hwOk >= n, hwOk, n)),
     ...Certificate.LEVELS.map(V => B("الهدايا", "gem", V.n, "جوهرة المستوى " + ORDINALS[V.n - 1], "افتح صندوق هدية المستوى", (P.gifts || []).includes(V.n))),
     ...[[1, "الذهبي"], [2, "الفضي"], [3, "البرونزي"]].map(([r, nm]) => B("أبطال الأسبوع", "crown", r, "بطل الأسبوع " + nm, "المركز " + ["الأول", "الثاني", "الثالث"][r - 1] + " في حلقتك", (P.champ || []).some(c => c.r === r))),
+    ...(asrOn() || readLessons > 0 ? [1, 2, 4].map(n => B("القراءة", "mic", n, n === 1 ? "القارئ" : "القارئ × " + n, n === 1 ? "أكملت «اقرأ أنت» في درس" : "أكملت «اقرأ أنت» في " + n + " دروس", readLessons >= n, readLessons, n)) : []),
     ...[3, 7, 15, 30].map(n => B("المواظبة", "lantern", n, n + " أيام", "تدرّبت في " + n + " أيام مختلفة", days >= n, days, n))
   ];
   if (TEACHER) badges.forEach(b => b.ok = true);
