@@ -2423,7 +2423,7 @@ function startQuiz(cfg) { cfg.lesson = cfg.lesson || CUR; cfg.intro = cfg.intro 
 const QKEY = { listen: "اسمع واختر", same: "طابق الشكل", shape: "الحرف الملوّن", l4listen: "اسمع المقطع", l4haraka: "اسمع الحركة", l4word: "المقطع الملوّن" };
 /* ---------- «اقرأ أنت»: التصحيح الآلي للقراءة (asr.js، يشغّله المدير من «بنك الأصوات») ----------
    الدرس 1 و2: يرى الحرف ويقول اسمه · الدرس 3: اسم الحرف الملوّن في الكلمة · الدرس 4: يقرأ الكلمة بحركاتها */
-const asrOn = () => !!(window.ASR && ASR.supported() && !TEACHER && ((DB.feat && DB.feat.asr) || /[?&]asr\b/.test(location.search)));
+const asrOn = () => !!(window.ASR && ASR.supported() && ((DB.feat && DB.feat.asr) || /[?&]asr\b/.test(location.search)));
 const READ_SET = {
   1: () => "بتجدرسمن".split("").map(byChar),
   2: () => "خصضغطقظ".split("").map(byChar),
@@ -2432,7 +2432,7 @@ const READ_SET = {
 };
 const readItems = (n) => (READ_SET[n] ? READ_SET[n]() : []).map(x => n === 4 ? (x[0] === "~" ? { key: "sp:" + x.slice(1), word: x.slice(1), spell: true } : { key: x, word: x })
   : n === 3 ? { key: x.r.t + ":" + x.w, L: byChar(x.r.t), r: x.r, w: x.w } : { key: x.c, L: x });
-const readDone = (n) => { if (!P) return []; P.read = P.read || {}; return (P.read[n] = P.read[n] || []); };
+const readDone = (n) => { if (!P || TEACHER) return (readDone.tmp = readDone.tmp || {})[n] = (readDone.tmp[n] || []); P.read = P.read || {}; return (P.read[n] = P.read[n] || []); };
 // ما يُعرض للطالب، وكيف يُسمع النموذج الصحيح
 const readShow = (it) => it.word ? `<p class="rdtag ${it.spell ? "sp" : ""}">${it.spell ? "تهجئة: حرفاً حرفاً" : "قراءة كاملة دون تهجئة"}</p><div class="target rdword">${unitsHtml(unitsOf(it.word), -1, true)}</div>`
   : it.r ? `<div class="word-target">${hlWord(it.w, it.L.c)}</div><p class="rdq">ما اسم الحرف الملوّن؟</p>`
@@ -2525,7 +2525,7 @@ function Read() {
   if (it.spell) return readSpell(it, box, items, done, goK);
   readBox(box, it, (J, again) => {
     if (J.ok) {
-      sfx("ok"); if (done.indexOf(it.key) < 0) { done.push(it.key); addPoints(1); save(); }
+      sfx("ok"); if (done.indexOf(it.key) < 0) { done.push(it.key); if (!TEACHER) { addPoints(1); save(); } }
       const chip = $app.querySelector(`.strip .chip[data-k="${screen.k}"]`); if (chip) chip.classList.add("seen");
       const pill = $app.querySelector(".bar .pill"); if (pill) pill.textContent = done.filter(k => items.some(i => i.key === k)).length + " من " + items.length;
       box.innerHTML = `<p class="rmres good">أحسنت! ✓</p>${screen.k < items.length - 1 ? `<button class="go small gold" id="rgo">الكلمة التالية ‹</button>` : ""}`;
@@ -2559,7 +2559,7 @@ function readSpell(it, box, items, done, goK) {
         if (J.ok) {
           sfx("ok");
           if (screen.sp + 1 < steps.length) { screen.sp++; box.innerHTML = `<p class="rmres good">أحسنت! ✓</p>`; setTimeout(() => { if (screen === me) render(); }, 700); }
-          else { screen.sp = 0; if (done.indexOf(it.key) < 0) { done.push(it.key); addPoints(1); save(); }
+          else { screen.sp = 0; if (done.indexOf(it.key) < 0) { done.push(it.key); if (!TEACHER) { addPoints(1); save(); } }
             const pill = $app.querySelector(".bar .pill"); if (pill) pill.textContent = done.filter(k => items.some(i => i.key === k)).length + " من " + items.length;
             box.innerHTML = `<p class="rmres good">أحسنت! تهجّيتَ «${it.word}» ✓</p>${screen.k < items.length - 1 ? `<button class="go small gold" id="rgo">الكلمة التالية ‹</button>` : ""}`;
             const g = document.getElementById("rgo"); if (g) g.onclick = () => goK(screen.k + 1); }
