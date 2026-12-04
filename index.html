@@ -2246,7 +2246,7 @@ function qPick(kind) {
   else { ans = byChar(pick([..."ارل"], 1)[0]); others = pick([...HEAVY, ..."بتسم"].map(byChar), 3); }
   const label = { heavy: "🐘 اختر الحرف المفخّم", light: "🐦 اختر الحرف المرقّق", var: "🔄 اختر الحرف الذي يتغيّر" }[kind];
   const say = { heavy: "اِخْتَرِ الْحَرْفَ الْمُفَخَّم", light: "اِخْتَرِ الْحَرْفَ الْمُرَقَّق", var: "اِخْتَرِ الْحَرْفَ الَّذِي يَتَغَيَّر" }[kind];
-  return { hint: "pick", key: `${{ heavy: "اختر المفخّم", light: "اختر المرقّق", var: "اختر المتغيّر" }[kind]} «${ans.c}»`, ask: `<div class="asktext">${label}</div>`, speak: () => play(null, say),
+  return { hint: "pick", key: `${{ heavy: "اختر المفخّم", light: "اختر المرقّق", var: "اختر المتغيّر" }[kind]} «${ans.c}»`, ask: `<div class="asktext">${label}</div>`, speak: () => play(kind === "var" ? null : `audio/prompts/i_${kind}.mp3`, say),
     opts: shuffle([ans, ...others]).map(o => opt(o.c)), ans: ans.c };
 }
 function l2Practice(S) {
@@ -2417,7 +2417,7 @@ const sayP = (k) => playFile(`audio/prompts/${k}.mp3`);
 async function sayChain(keys, still) { for (const k of keys) { if (still && !still()) return false; await sayP(k); } return !still || still(); }
 const INTRO_HINT = { listen: "listen", l4listen: "i_syl", l4haraka: "i_haraka", wordhas: "i_word" };
 function introFor(cfg) {
-  const k = cfg.mode === "game" ? [`g${cfg.lesson || CUR}_${cfg.game}`] : cfg.mode === "test" ? ["test"] : cfg.mode === "review" ? ["review"] : [];
+  const k = cfg.mode === "game" ? [`g${cfg.lesson || CUR}_${cfg.game}`] : cfg.mode === "test" ? [(cfg.lesson || CUR) === 15 ? "test_final" : "test"] : cfg.mode === "review" ? ["review"] : [];
   const h = (cfg.questions[0] || {}).hint; if (INTRO_HINT[h]) k.push(INTRO_HINT[h]);
   return k;
 }
@@ -2451,7 +2451,9 @@ function Quiz() {
     if (ok) {
       if (screen.firstTry) screen.score++;
       b.classList.add("right"); optsEl.classList.add("lock"); sfx("ok");
-      setTimeout(nextQ, 800);
+      // «مفخّم أم مرقّق؟»: يُسمع الجواب الصحيح بصوت الراوي قبل السؤال التالي
+      if (Q.hint === "class") { sayP(Q.ans === "heavy" ? "w_heavy" : "w_light"); setTimeout(nextQ, 1500); }
+      else setTimeout(nextQ, 800);
     } else {
       b.classList.add("wrong"); sfx("bad");
       screen.firstTry = false;
@@ -2514,7 +2516,9 @@ function Balloons() {
   let left = 2;
   const ask = () => sayLetter(T);
   document.getElementById("rep").onclick = ask;
-  ask();
+  // أول جولة: «لعبة: البالونات» ثم «فجّر البالونات التي فيها هذا الحرف» ثم الحرف
+  if (screen.r === 0 && !screen.introDone) { screen.introDone = true; const me0 = screen; sayChain(["g1_1", "pop"], () => screen === me0 && screen.r === 0).then(ok => { if (ok) ask(); }); }
+  else ask();
   const sky = document.getElementById("sky");
   sky.querySelectorAll(".balloon").forEach(b => b.onclick = (ev) => {
     if (b.dataset.c === T.c) {
