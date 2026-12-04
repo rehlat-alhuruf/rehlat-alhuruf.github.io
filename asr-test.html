@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-page="studio">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>تجربة التصحيح الآلي — رحلة الحروف</title>
+<link rel="icon" href="icons/rehla.svg" type="image/svg+xml">
+<style>
+  body { font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; margin: 0; background: #fbf8f1; color: #1f2544; }
+  main { max-width: 760px; margin: auto; padding: 14px; }
+  h1 { font-size: 1.25rem; margin: 6px 0 4px; }
+  .box { background: #fff; border: 1px solid #e3dccb; border-radius: 14px; padding: 12px; margin: 10px 0; }
+  .muted { color: #6b6f86; font-size: .9rem; }
+  button, select, input { font: inherit; }
+  button { border: 0; border-radius: 10px; padding: 9px 14px; background: #2f3b8f; color: #fff; cursor: pointer; }
+  button.ghost { background: #eef0fa; color: #2f3b8f; }
+  button:disabled { opacity: .5; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .words { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .words button { background: #fff7dc; color: #1f2544; border: 1px solid #e8d48a; font-family: "Noto Naskh Arabic", serif; font-size: 1.25rem; padding: 4px 10px; }
+  .words button.done { background: #e3f4e6; border-color: #8cc79a; }
+  .target { font-family: "Noto Naskh Arabic", serif; font-size: 3rem; text-align: center; margin: 4px 0; }
+  .bar { height: 8px; background: #eee; border-radius: 6px; overflow: hidden; } .bar i { display: block; height: 100%; width: 0; background: #f0b429; }
+  .res { font-size: 1.1rem; margin: 8px 0; } .good { color: #1b7a33; } .bad { color: #b3261e; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; } td, th { border-bottom: 1px solid #eee; padding: 4px; text-align: right; }
+  textarea { width: 100%; min-height: 110px; direction: rtl; }
+  footer { text-align: center; font-size: .8rem; color: #6b6f86; margin: 20px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>تجربة التصحيح الآلي (صفحة تجريبية)</h1>
+  <p class="muted">نموذج تعرّف على الكلام يعمل داخل جهازك؛ الصوت لا يُرسل إلى أي مكان. يُحمَّل النموذج أول مرة فقط.</p>
+
+  <div class="box">
+    <div class="row">
+      <label>النموذج:
+        <select id="model">
+          <option value="onnx-community/whisper-tiny">صغير جداً (~40 ميغا، أسرع)</option>
+          <option value="onnx-community/whisper-base" selected>صغير (~80 ميغا)</option>
+          <option value="onnx-community/whisper-small">متوسط (~250 ميغا، أدق وأبطأ)</option>
+        </select>
+      </label>
+      <input id="custom" placeholder="أو اسم نموذج آخر" style="flex:1;min-width:160px" dir="ltr">
+      <button id="load">تحميل النموذج</button>
+    </div>
+    <div class="bar" style="margin-top:8px"><i id="lbar"></i></div>
+    <p class="muted" id="lmsg">لم يُحمَّل بعد.</p>
+  </div>
+
+  <div class="box">
+    <b>اختر كلمة:</b>
+    <div id="wordlists"></div>
+  </div>
+
+  <div class="box" id="trial" hidden>
+    <div class="target" id="tw"></div>
+    <div class="row" style="justify-content:center">
+      <button id="rec">اقرأ الآن (3 ثوانٍ)</button>
+      <button class="ghost" id="replay" disabled>اسمع تسجيلك</button>
+    </div>
+    <div class="bar" style="margin-top:8px"><i id="rbar"></i></div>
+    <div class="res" id="res"></div>
+    <div class="row" id="judge" hidden>
+      <span>هل قرأتَ الكلمة صحيحة فعلاً؟</span>
+      <button data-j="1">نعم قرأتها صحيحة</button>
+      <button class="ghost" data-j="0">لا، قرأتها خطأ عمداً</button>
+    </div>
+  </div>
+
+  <div class="box">
+    <b>النتائج</b> <span class="muted" id="acc"></span>
+    <table><thead><tr><th>الكلمة</th><th>سمع النموذج</th><th>التشابه</th><th>حكم النموذج</th><th>قراءتك</th></tr></thead><tbody id="log"></tbody></table>
+    <p class="muted">بعد 10 كلمات أو أكثر (بعضها صحيح وبعضها خطأ عمداً) انسخ الملخّص وأرسله.</p>
+    <textarea id="sum" readonly></textarea>
+    <button class="ghost" id="copy">نسخ الملخّص</button>
+  </div>
+</main>
+<footer>من إنشاء م. كريم عادل اللوح · Created by Eng. Kareem Adel Allouh</footer>
+
+<script type="module">
+const WORDS = [
+  ["أَكَلَ","فَعَلَ","نَزَعَ","ذَهَبَ","حَسَدَ","وَجَدَ","وَهَبَ","وَلَدَ","جَعَلَ","سَبَقَ","نَظَرَ","دَخَلَ","فَرَضَ","صَدَفَ","طَرَقَ","غَلَبَ","بَسَطَ","أَخَذَ","ظَهَرَ","وَقَذَفَ"],
+  ["سَمِعَ","لَبِثَ","شَهِدَ","وَسِعَ","تَجِدَ","شِيَعِ","أَذِنَ","شَرِبَ","بِيَدِكَ","كَرِهَ","عَلِمَ","نَسِيَ","سَخِطَ","غَضِبَ","سَخِرَ","رَضِيَ","بَخِلَ"],
+  ["طُبِعَ","فَهُوَ","رُسُلُ","سُئِلَ","أُذُنُ","قُضِيَ","وُضِعَ","وَنُذُرِ","عُرِضَ","ضُرِبَ","قُتِلَ","خُلِقَ","وَجُمِعَ","أَعِظُكَ","صُحُفِ","ظُلِمَ","غُلِبَتِ","قُرِئَ"]
+];
+const NAMES = ["الفتحة", "الكسرة", "الضمة"];
+const $ = (id) => document.getElementById(id);
+const THRESH = 0.75;
+let asr = null, modelName = "", cur = null, lastBlobUrl = null, pending = null;
+const results = [];
+
+$("wordlists").innerHTML = WORDS.map((l, i) => `<div class="muted" style="margin-top:6px">${NAMES[i]}</div><div class="words">${l.map(w => `<button data-w="${w}">${w}</button>`).join("")}</div>`).join("");
+document.querySelectorAll("[data-w]").forEach(b => b.onclick = () => pick(b.dataset.w));
+
+// تطبيع النص العربي: حذف التشكيل والتطويل، وتوحيد الهمزات والألف والتاء المربوطة والياء
+const norm = (s) => String(s || "").replace(/[ً-ٰٟۖ-ۭـ]/g, "")
+  .replace(/[أإآٱ]/g, "ا").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/ى/g, "ي").replace(/ة/g, "ه")
+  .replace(/[^ء-ي ]/g, " ").replace(/\s+/g, " ").trim();
+function lev(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
+  for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+  return d[m][n]; }
+// أفضل تشابه بين الكلمة المطلوبة وأي جزء مما سُمع (قد يضيف النموذج كلمات)
+function score(target, heard) { const t = norm(target).replace(/ /g, ""), h = norm(heard); if (!t || !h) return 0;
+  const parts = [h.replace(/ /g, ""), ...h.split(" ")]; let best = 0;
+  parts.forEach(p => { const s = 1 - lev(t, p) / Math.max(t.length, p.length); if (s > best) best = s; }); return best; }
+
+$("load").onclick = async () => {
+  modelName = $("custom").value.trim() || $("model").value;
+  $("load").disabled = true; $("lmsg").textContent = "جارٍ تحميل المكتبة...";
+  try {
+    const { pipeline, env } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3");
+    env.allowLocalModels = false;
+    const files = {};
+    asr = await pipeline("automatic-speech-recognition", modelName, { dtype: "q8", device: "wasm",
+      progress_callback: (p) => { if (p.status === "progress" && p.total) { files[p.file] = [p.loaded, p.total];
+        const v = Object.values(files), L = v.reduce((a, x) => a + x[0], 0), T = v.reduce((a, x) => a + x[1], 0);
+        $("lbar").style.width = (100 * L / T).toFixed(0) + "%"; $("lmsg").textContent = `تحميل ${(L / 1e6).toFixed(0)} من ${(T / 1e6).toFixed(0)} ميغا`; } } });
+    $("lbar").style.width = "100%"; $("lmsg").textContent = "النموذج جاهز: " + modelName + ". اختر كلمة.";
+  } catch (e) { $("lmsg").textContent = "تعذّر التحميل: " + (e && e.message || e); asr = null; }
+  $("load").disabled = false;
+};
+
+function pick(w) { cur = w; $("trial").hidden = false; $("tw").textContent = w; $("res").textContent = ""; $("judge").hidden = true; $("replay").disabled = true; $("rbar").style.width = "0"; $("trial").scrollIntoView({ behavior: "smooth" }); }
+
+async function record(ms) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+  const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", ""].find(t => !t || MediaRecorder.isTypeSupported(t));
+  const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined), chunks = [];
+  mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  const done = new Promise(r => mr.onstop = r);
+  mr.start(); const t0 = Date.now();
+  const tick = setInterval(() => { $("rbar").style.width = Math.min(100, 100 * (Date.now() - t0) / ms) + "%"; }, 80);
+  await new Promise(r => setTimeout(r, ms)); mr.stop(); await done; clearInterval(tick);
+  stream.getTracks().forEach(t => t.stop());
+  const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+  if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl); lastBlobUrl = URL.createObjectURL(blob);
+  const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+  const buf = await ctx.decodeAudioData(await blob.arrayBuffer()); ctx.close();
+  return buf.getChannelData(0);
+}
+
+$("rec").onclick = async () => {
+  if (!asr) { $("res").textContent = "حمّل النموذج أولاً (الصندوق في الأعلى)."; return; }
+  if (!cur) return;
+  $("rec").disabled = true; $("res").textContent = "اقرأ الآن...";
+  try {
+    const pcm = await record(3000);
+    $("res").textContent = "يستمع النموذج..."; const t0 = performance.now();
+    const out = await asr(pcm, { language: "arabic", task: "transcribe" });
+    const heard = (out && out.text || "").trim(), s = score(cur, heard), ok = s >= THRESH, sec = ((performance.now() - t0) / 1000).toFixed(1);
+    $("res").innerHTML = `${ok ? `<b class="good">أحسنت!</b>` : `<b class="bad">اسمع وأعد</b>`}<br><span class="muted">سمع النموذج: «${heard || "لا شيء"}» · التشابه ${(s * 100).toFixed(0)}٪ · ${sec} ث</span>`;
+    pending = { w: cur, heard, s, ok, sec }; $("judge").hidden = false; $("replay").disabled = false;
+  } catch (e) { $("res").textContent = e && e.name === "NotAllowedError" ? "اسمح للموقع باستعمال الميكروفون ثم حاول." : "تعذّر: " + (e && e.message || e); }
+  $("rec").disabled = false;
+};
+$("replay").onclick = () => { if (lastBlobUrl) new Audio(lastBlobUrl).play(); };
+document.querySelectorAll("[data-j]").forEach(b => b.onclick = () => {
+  if (!pending) return; pending.real = b.dataset.j === "1"; results.push(pending);
+  document.querySelector(`[data-w="${pending.w}"]`).classList.add("done"); pending = null; $("judge").hidden = true; show();
+});
+function show() {
+  $("log").innerHTML = results.map(r => `<tr><td>${r.w}</td><td>${r.heard || "—"}</td><td>${(r.s * 100).toFixed(0)}٪</td><td>${r.ok ? "أحسنت" : "أعد"}</td><td>${r.real ? "صحيحة" : "خطأ"}</td></tr>`).join("");
+  const right = results.filter(r => r.ok === r.real).length;
+  $("acc").textContent = results.length ? `— النموذج أصاب ${right} من ${results.length}` : "";
+  $("sum").value = `تجربة التصحيح الآلي · ${modelName} · ${navigator.userAgent.match(/\(([^)]+)\)/)?.[1] || ""}\nأصاب ${right} من ${results.length}\n` +
+    results.map(r => `${r.w} | سمع: ${r.heard || "-"} | ${(r.s * 100).toFixed(0)}% | النموذج: ${r.ok ? "صح" : "خطأ"} | الحقيقة: ${r.real ? "صح" : "خطأ"} | ${r.sec}ث`).join("\n");
+}
+$("copy").onclick = () => { $("sum").select(); navigator.clipboard?.writeText($("sum").value); $("copy").textContent = "نُسخ"; };
+</script>
+</body>
+</html>
