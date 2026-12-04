@@ -1076,7 +1076,7 @@ function unlockCheer() {
   if (cheerUnlocked) return;
   try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {} // iOS 17+: لا يُسكته زر الصامت
   cheerEl.src = SILENT;
-  try { if (!fileEl.src || fileEl.paused) { fileEl.src = SILENT; const q = fileEl.play(); if (q && q.then) q.then(() => fileEl.pause()).catch(() => {}); } } catch (e) {}
+  try { if (!fileEl.src || fileEl.paused) { fileEl.src = SILENT; const q = fileEl.play(); if (q && q.then) q.then(() => { if (fileEl.src === SILENT) fileEl.pause(); }).catch(() => {}); } } catch (e) {}
   const p = cheerEl.play();
   if (p && p.then) p.then(() => { cheerUnlocked = true; cheerEl.pause(); }).catch(() => {}); else cheerUnlocked = true;
   try { ac(); } catch (e) {}
@@ -1464,7 +1464,8 @@ async function loadGroups() {
 /* ---------- screens ---------- */
 let screen = { name: P ? "home" : "login" };
 function go(name, data, fromHistory) {
-  spellToken++; stopAudio();
+  // keepAudio: لا يُقطع الصوت الجاري (مثل اسم الدرس الذي بدأ لحظة الضغط)
+  spellToken++; if (!(data && data.keepAudio)) stopAudio();
   const prev = screen.name;
   screen = Object.assign({ name }, data || {});
   // زر «رجوع» في المتصفح يرجع داخل الموقع خطوة خطوة
@@ -2751,8 +2752,8 @@ $app.addEventListener("click", (e) => {
     if (!lessonOpen(n)) return toast("🔒 أنهِ الدرس السابق أولاً، ثم يُفتح الواجب");
     const tr = $app.querySelector(".trail");
     sayP("lesson" + n);
-    if (tr) return travel(tr, +tr.dataset.cur, n - 1, () => { CUR = n; go("lesson", { enter: true }); });
-    CUR = n; return go("lesson");
+    if (tr) return travel(tr, +tr.dataset.cur, n - 1, () => { CUR = n; go("lesson", { enter: true, keepAudio: true }); });
+    CUR = n; return go("lesson", { keepAudio: true });
   }
   const kid = e.target.closest("[data-student]");
   if (kid) {
@@ -2766,8 +2767,8 @@ $app.addEventListener("click", (e) => {
     if (!lessonOpen(n)) return toast("🔒 أنهِ الدرس السابق أولاً");
     if (n > AVAILABLE) return toast("الدرس " + ORDINALS[n - 1] + " قيد الإعداد ✨");
     const tr = ls.closest(".trail");
-    if (tr) return travel(tr, +tr.dataset.cur, n - 1, () => { CUR = n; go("lesson", { enter: true }); });
-    CUR = n; return go("lesson");
+    if (tr) return travel(tr, +tr.dataset.cur, n - 1, () => { CUR = n; go("lesson", { enter: true, keepAudio: true }); });
+    CUR = n; return go("lesson", { keepAudio: true });
   }
   const st = e.target.closest("[data-step]");
   if (st && !st.disabled) {
