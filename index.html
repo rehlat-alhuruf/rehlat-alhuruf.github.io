@@ -1514,8 +1514,8 @@ function render() {
   // رسائل الإنجاز بصوت الراوي عند العودة إلى الرئيسية: الهدف اليومي، وصندوق هدية المستوى
   if (["home", "me"].includes(screen.name) && P && !TEACHER) {
     const gw = giftsWaiting().filter(V => !(P.giftSaid || []).includes(V.n));
-    if (P.sayGoal) { P.sayGoal = false; save(); setTimeout(() => sayP("a_goal"), 600); }
-    else if (gw.length) { P.giftSaid = (P.giftSaid || []).concat(gw.map(V => V.n)); save(); setTimeout(() => sayP("a_gift"), 600); }
+    if (P.sayGoal) { P.sayGoal = false; save(); sayP("a_goal"); }
+    else if (gw.length) { P.giftSaid = (P.giftSaid || []).concat(gw.map(V => V.n)); save(); sayP("a_gift"); }
   }
   if (P && !TEACHER && P.remind) saveRemindState();
   // رقم على أيقونة الموقع المثبّت: التمارين الباقية من هدف اليوم
@@ -2028,7 +2028,7 @@ function Me() {
   $app.innerHTML = html;
 }
 function Home() {
-  warmAudio(LETTERS.map(L => `audio/letters/${L.id}.mp3`).concat(["listen", "same", "pop", "haraka", "colored", "done", "a_goal", "a_gift"].map(k => `audio/prompts/${k}.mp3`)));
+  warmAudio(LETTERS.map(L => `audio/letters/${L.id}.mp3`).concat(PROMPT_KEYS.map(k => `audio/prompts/${k}.mp3`)));
   let total = 0;
   for (let n = 1; n <= AVAILABLE; n++) total += starsFor(LP(n).best);
   let html = bar(`<img class="wordmark" src="icons/wordmark-light.svg" alt="رحلة الحروف">`, null,
@@ -2246,7 +2246,7 @@ function qPick(kind) {
   else { ans = byChar(pick([..."ارل"], 1)[0]); others = pick([...HEAVY, ..."بتسم"].map(byChar), 3); }
   const label = { heavy: "🐘 اختر الحرف المفخّم", light: "🐦 اختر الحرف المرقّق", var: "🔄 اختر الحرف الذي يتغيّر" }[kind];
   const say = { heavy: "اِخْتَرِ الْحَرْفَ الْمُفَخَّم", light: "اِخْتَرِ الْحَرْفَ الْمُرَقَّق", var: "اِخْتَرِ الْحَرْفَ الَّذِي يَتَغَيَّر" }[kind];
-  return { hint: "pick", key: `${{ heavy: "اختر المفخّم", light: "اختر المرقّق", var: "اختر المتغيّر" }[kind]} «${ans.c}»`, ask: `<div class="asktext">${label}</div>`, speak: () => play(kind === "var" ? null : `audio/prompts/i_${kind}.mp3`, say),
+  return { hint: "pick", key: `${{ heavy: "اختر المفخّم", light: "اختر المرقّق", var: "اختر المتغيّر" }[kind]} «${ans.c}»`, ask: `<div class="asktext">${label}</div>`, speak: () => play(`audio/prompts/i_${kind}.mp3`, say),
     opts: shuffle([ans, ...others]).map(o => opt(o.c)), ans: ans.c };
 }
 function l2Practice(S) {
@@ -2414,6 +2414,10 @@ function l4Practice(i) {
 
 // الأصوات الثانوية (audio/prompts): أسماء الدروس والمراحل والألعاب، وتعليمات الأسئلة، ورسائل النتيجة والإنجازات
 const sayP = (k) => playFile(`audio/prompts/${k}.mp3`);
+// كل الأصوات الثانوية تُحمَّل مسبقاً عند فتح الرئيسية، فتُسمع فور الضغط
+const PROMPT_KEYS = ["listen", "same", "pop", "haraka", "colored", "done", "i_haraka", "i_syl", "i_word", "i_heavy", "i_light", "i_var", "h_fatha", "h_kasra", "h_damma", "w_heavy", "w_light",
+  ...Array.from({ length: 15 }, (_, i) => "lesson" + (i + 1)), ...Array.from({ length: 6 }, (_, i) => "stage" + (i + 1)),
+  "g1_0", "g1_1", "g2_0", "g2_1", "g3_0", "g3_1", "g4_0", "g4_1", "test", "r_pass", "r_next", "r_need8", "r_review", "r_perfect", "r_cert", "a_badge", "a_goal", "a_gift", "a_champ", "review"];
 async function sayChain(keys, still) { for (const k of keys) { if (still && !still()) return false; await sayP(k); } return !still || still(); }
 const INTRO_HINT = { listen: "listen", l4listen: "i_syl", l4haraka: "i_haraka", wordhas: "i_word" };
 function introFor(cfg) {
@@ -2746,8 +2750,9 @@ $app.addEventListener("click", (e) => {
     if (n > AVAILABLE) return toast("الدرس " + ORDINALS[n - 1] + " قيد الإعداد ✨");
     if (!lessonOpen(n)) return toast("🔒 أنهِ الدرس السابق أولاً، ثم يُفتح الواجب");
     const tr = $app.querySelector(".trail");
-    if (tr) return travel(tr, +tr.dataset.cur, n - 1, () => { CUR = n; go("lesson", { enter: true }); sayP("lesson" + n); });
-    CUR = n; go("lesson"); return sayP("lesson" + n);
+    sayP("lesson" + n);
+    if (tr) return travel(tr, +tr.dataset.cur, n - 1, () => { CUR = n; go("lesson", { enter: true }); });
+    CUR = n; return go("lesson");
   }
   const kid = e.target.closest("[data-student]");
   if (kid) {
@@ -2757,11 +2762,12 @@ $app.addEventListener("click", (e) => {
   const ls = e.target.closest("[data-lesson]");
   if (ls) {
     const n = +ls.dataset.lesson + 1;
+    sayP("lesson" + n); // اسم الدرس فور الضغط، لكل الدروس (حتى المقفلة وقيد الإعداد)
     if (!lessonOpen(n)) return toast("🔒 أنهِ الدرس السابق أولاً");
     if (n > AVAILABLE) return toast("الدرس " + ORDINALS[n - 1] + " قيد الإعداد ✨");
     const tr = ls.closest(".trail");
-    if (tr) return travel(tr, +tr.dataset.cur, n - 1, () => { CUR = n; go("lesson", { enter: true }); sayP("lesson" + n); });
-    CUR = n; go("lesson"); return sayP("lesson" + n);
+    if (tr) return travel(tr, +tr.dataset.cur, n - 1, () => { CUR = n; go("lesson", { enter: true }); });
+    CUR = n; return go("lesson");
   }
   const st = e.target.closest("[data-step]");
   if (st && !st.disabled) {
