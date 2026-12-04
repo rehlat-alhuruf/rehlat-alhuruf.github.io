@@ -191,6 +191,9 @@ async function showCert(s, n, level) {
 
 load();
 })();
+
+// عاد الإنترنت: أعد المحاولة
+window.addEventListener("online", () => load());
 </script>
 </body>
 </html>

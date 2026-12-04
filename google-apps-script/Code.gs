@@ -500,7 +500,8 @@ function weeklyParents() {
 /* ---------- سقف للطلبات (الإصدار 12): يمنع العبث أو إغراق السجل ---------- */
 // يعدّ الطلبات لكل مفتاح في نافذة زمنية (CacheService)، ويرفض ما زاد على الحد
 const LIMITS_ = {
-  student: [60, 600],     // نشاط طالب واحد: 60 نشاطاً كل 10 دقائق (الطفل الحقيقي لا يقترب منها)
+  student: [60, 600],
+  batch: [40, 600],       // دفعات الأنشطة المتراكمة لطالب واحد (كل دفعة حتى 25 نشاطاً)     // نشاط طالب واحد: 60 نشاطاً كل 10 دقائق (الطفل الحقيقي لا يقترب منها)
   silent: [40, 600],      // المزامنة الصامتة لطالب واحد
   all: [3000, 3600],      // كل الأنشطة من كل الطلاب: 3000 في الساعة
   lookup: [600, 600],     // البحث العام عن طالب باسم المستخدم: 600 كل 10 دقائق
@@ -725,6 +726,13 @@ function doPost(e) {
     d = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     if (d.action === "student.register") return json_(withLock_(() => selfRegister_(d)));
     if (d.action === "voice.submit") return json_(withLock_(() => voiceSubmit_(d)));
+    // الإصدار 18: أنشطة متراكمة (بعد انقطاع الإنترنت) دفعة واحدة، والجهاز لا يحذفها إلا بعد تأكيد الوصول
+    if (d.action === "events") {
+      const evs = (Array.isArray(d.events) ? d.events : []).filter(x => x && typeof x === "object").slice(0, 25);
+      const sid = String((evs[0] || {}).sid || "").slice(0, 20);
+      if (overLimit_("batch", sid) || overLimit_("all", "")) return json_({ error: "rate_limited" });
+      return json_(withLock_(() => ({ ok: true, results: evs.map(x => { try { return logEventCore_(x); } catch (err) { return "error"; } }) })));
+    }
     if (PUBLIC_[d.action]) return json_(publicCmd_(d));
     if (/^parent\./.test(d.action || "")) return json_(parentCmd_(d));
     if (d.action) return json_(command_(d));
@@ -754,21 +762,24 @@ function selfRegister_(d) {
   return { error: "closed" };
 }
 
-function logEvent_(d) {
-  if (!d || !d.sid || !d.name) return out_("bad");
+function logEvent_(d) { return out_(logEventCore_(d)); }
+// وقت النشاط الحقيقي (إن أُرسل لاحقاً بعد انقطاع): يُقبل إن كان في آخر 30 يوماً وليس في المستقبل
+function evTime_(ts, now) { const t = new Date(ts); return isNaN(t) || t > now || now - t > 30 * 864e5 ? now : t; }
+function logEventCore_(d) {
+  if (!d || !d.sid || !d.name) return "bad";
   const { st, ev } = sheets_();
   const sid = clean_(d.sid, 20);
-  if (isDeleted_(sid)) return out_("deleted");
-  const now = new Date();
+  if (isDeleted_(sid)) return "deleted";
+  const now = new Date(), when = evTime_(d.ts, now);
   let r = studentRow_(st, sid);
-  if (r < 0) return out_("unknown"); // طالب غير مسجّل من المعلم أو المدير: لا يُنشأ له سجل
+  if (r < 0) return "unknown"; // طالب غير مسجّل من المعلم أو المدير: لا يُنشأ له سجل
   const old = readStudent_(st, r);
   // الاسم والحلقة يحددهما السجل (يعدّلهما المدير أو المعلم). المزامنة الصامتة لا تُكتب في سجل النشاط
-  if (!d.silent) ev.appendRow([now, old.name, old.group, clean_(d.activity, 60), num_(d.score), num_(d.total), clean_(d.position, 80), sid]);
+  if (!d.silent) ev.appendRow([when, old.name, old.group, clean_(d.activity, 60), num_(d.score), num_(d.total), clean_(d.position, 80), sid]);
   // إجابة كل سؤال (لإحصاء «أصعب الأسئلة»)
   if (!d.silent && Array.isArray(d.answers) && d.answers.length) {
     const rows = d.answers.slice(0, 30).filter(a => Array.isArray(a) && a[0])
-      .map(a => [now, sid, old.group, clean_(d.activity, 60), clean_(a[0], 60), a[1] ? 1 : 0]);
+      .map(a => [when, sid, old.group, clean_(d.activity, 60), clean_(a[0], 60), a[1] ? 1 : 0]);
     if (rows.length) { const an = answersSheet_(); an.getRange(an.getLastRow() + 1, 1, rows.length, 6).setValues(rows); }
   }
 
@@ -783,8 +794,8 @@ function logEvent_(d) {
     Math.max(cp, op),
     Math.max(stale ? 0 : num_(d.best) || 0, Number(old.best) || 0),
     Math.max(stale ? 0 : num_(d.tries) || 0, Number(old.tries) || 0),
-    d.silent ? old.lastSeen ? new Date(old.lastSeen) : now : now, (Number(old.activities) || 0) + (d.silent ? 0 : 1), JSON.stringify(detail)]]);
-  return out_("ok");
+    d.silent ? old.lastSeen ? new Date(old.lastSeen) : when : (old.lastSeen && new Date(old.lastSeen) > when ? new Date(old.lastSeen) : when), (Number(old.activities) || 0) + (d.silent ? 0 : 1), JSON.stringify(detail)]]);
+  return "ok";
 }
 
 function command_(d) {
@@ -1291,7 +1302,15 @@ function mergeMe_(a, b) {
   const champ = []; [].concat(a.champ || [], b.champ || []).forEach(c => { if (c && /^\d{4}-\d\d-\d\d$/.test(String(c.wk)) && !champ.some(x => x.wk === c.wk)) champ.push({ wk: String(c.wk), r: Math.max(1, Math.min(3, Number(c.r) || 3)) }); });
   return { goal: [2, 3, 5].includes(Number(goalB ? b.goal : a.goal)) ? Number(goalB ? b.goal : a.goal) : Number(a.goal || b.goal) || 0,
     goalAt: Math.max(Number(a.goalAt) || 0, Number(b.goalAt) || 0), today, days, miss,
-    gifts: [...new Set(ints(a.gifts).concat(ints(b.gifts)))], champ: champ.slice(-60) };
+    gifts: [...new Set(ints(a.gifts).concat(ints(b.gifts)))], champ: champ.slice(-60), read: mergeRead_(a.read, b.read) };
+}
+// ما قرأه الطالب في «اقرأ أنت» لكل درس (الإصدار 18): اتحاد المجموعتين
+function mergeRead_(a, b) {
+  const out = {};
+  [a, b].forEach(x => { if (!x || typeof x !== "object") return; Object.keys(x).slice(0, 20).forEach(n => {
+    if (!/^\d{1,2}$/.test(n) || !Array.isArray(x[n])) return;
+    out[n] = [...new Set((out[n] || []).concat(x[n].map(k => String(k).slice(0, 40))))].slice(0, 60); }); });
+  return out;
 }
 function weekOf_(back) {
   const tz = Session.getScriptTimeZone(), d = new Date();

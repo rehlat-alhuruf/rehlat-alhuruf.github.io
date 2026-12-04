@@ -1,6 +1,6 @@
 // يحفظ الموقع والأصوات والخطوط على الجهاز ليعمل دون إنترنت
 // من إنشاء م. كريم عادل اللوح
-const CACHE = "rehlat-v95";
+const CACHE = "rehlat-v96", LIB = "rehlat-lib";
 const LETTER_IDS = "alif ba ta tha jim hha kha dal dhal ra zay sin shin sad dad tta dha ain ghain fa qaf kaf lam mim nun ha waw hamza ya".split(" ");
 const CORE = ["./", "index.html", "teacher.html", "about.html", "privacy.html", "parent.html", "cert.js", "intro.js", "write.js", "icons.js", "badges.js", "fx.js", "theme.css?v=60", "three3d.js", "vendor/three.min.js", "audio/cheer/great1.mp3", "audio/cheer/great2.mp3", "audio/cheer/great3.mp3", "audio/cheer/great4.mp3", "audio/cheer/again1.mp3", "audio/cheer/again2.mp3", "audio/cheer/pass.mp3", "audio/cheer/badge.mp3", "voice.js", "asr.js", "studio.html", "voices.html", "vendor/anime.umd.min.js", "config.js", "manifest.webmanifest",
   "favicon.ico", "icons/rehla-32.png", "icons/rehla.svg", "icons/rehla-192.png", "icons/rehla-512.png", "icons/rehla-touch.png", "icons/wordmark-light.svg", "icons/wordmark-dark.svg", "icons/mark-stamp.svg", "lessons-meta.js", "audio/intro/1.mp3", "audio/intro/2.mp3", "audio/intro/3b.mp3", "audio/intro/4.mp3", "audio/intro/5.mp3", "audio/intro/l-alif.mp3", "audio/intro/l-qaf.mp3", "audio/intro/l-ra.mp3", "audio/intro/l-hamza.mp3", "vendor/qrcode.js", "report.html",
@@ -22,7 +22,7 @@ self.addEventListener("install", e => {
   self.skipWaiting();
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "rehlat-state").map(k => caches.delete(k)))));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== LIB && k !== "rehlat-state").map(k => caches.delete(k)))));
   self.clients.claim();
 });
 
@@ -37,8 +37,13 @@ self.addEventListener("fetch", e => {
   const url = new URL(req.url);
   // سجل المعلم (Google): لا يُخزَّن، فالبيانات يجب أن تكون حديثة
   if (url.hostname.endsWith("google.com") || url.hostname.endsWith("googleusercontent.com")) return;
-  // نموذج التصحيح الآلي ومكتبته: تخزّنهما المكتبة نفسها (transformers-cache)، فلا نكرّرهما هنا
-  if (url.pathname.includes("/models/") || url.hostname === "cdn.jsdelivr.net") return;
+  // ملفات النموذج تخزّنها المكتبة نفسها (transformers-cache)
+  if (url.pathname.includes("/models/")) return;
+  // مكتبة التصحيح: تُحفظ مرة واحدة في ذاكرة مستقلة لا تُمسح مع تحديثات الموقع، فتعمل دون إنترنت
+  if (url.hostname === "cdn.jsdelivr.net") {
+    e.respondWith(caches.open(LIB).then(c => c.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }))));
+    return;
+  }
   const isFont = url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
   const fresh = !isFont && (req.mode === "navigate" || /\.(html|js|css|webmanifest)$/.test(url.pathname) || url.pathname.endsWith("/"));
   if (fresh) {

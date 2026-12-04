@@ -321,6 +321,9 @@ function render() {
 if (cred) { root.innerHTML = top() + `<div class="card state">⏳ جارٍ التحميل...</div>`; reload().then(markSeen); }
 else render();
 })();
+
+// عاد الإنترنت: تحديث بيانات الأبناء
+window.addEventListener("online", async () => { if (!cred || !S.data) return; const j = await call("parent.data"); if (!j.error) { S.data = j; render(); } });
 </script>
 </body>
 </html>

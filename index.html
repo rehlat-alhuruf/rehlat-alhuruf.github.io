@@ -1338,14 +1338,24 @@ async function flush() {
   flushing = true;
   try {
     for (const st of Object.values(DB.students).filter(x => x.pending)) await registerOnline(st);
+    // دفعات مؤكَّدة: لا يُحذف نشاط من الجهاز إلا بعد أن يؤكّد السجل وصوله (الإصدار 18)
     while (DB.queue.length) {
-      await fetch(CFG.backendUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(DB.queue[0]) });
-      DB.queue.shift(); save();
+      const batch = DB.queue.slice(0, 20);
+      const j = await postApi({ action: "events", events: batch });
+      if (j && j.ok) { const sent = new Set(batch); DB.queue = DB.queue.filter(ev => !sent.has(ev)); save(); continue; }
+      if (j && j.error === "unknown_action") {   // كود سجل أقدم: الطريقة السابقة نشاطاً نشاطاً
+        await fetch(CFG.backendUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(DB.queue[0]) });
+        DB.queue.shift(); save(); continue;
+      }
+      break;   // سقف الطلبات أو عطل في السجل: نحاول لاحقاً
     }
   } catch (e) { /* لا إنترنت: يبقى في الطابور ويُرسل لاحقاً */ }
   finally { flushing = false; }
 }
 window.addEventListener("online", flush);
+// محاولة دورية ما دام في الطابور شيء، وعند العودة إلى التطبيق
+setInterval(() => { if (DB.queue.length && navigator.onLine) flush(); }, 45000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && navigator.onLine) { flush(); syncDown(); } });
 async function api(params) {
   if (!CFG.backendUrl) throw new Error("no_backend");
   const u = CFG.backendUrl + (CFG.backendUrl.includes("?") ? "&" : "?") + new URLSearchParams(params).toString();
@@ -1374,7 +1384,7 @@ function removeLocal(id, notify) {
 }
 /* يطبّق ما في السجل على الطالب المحلي (الاسم، الحلقة، المعلم، اسم المستخدم، التقدّم) */
 // حالة الطالب اليومية تُرسل إلى السجل لتتزامن بين أجهزته (الهدف، عدّاد اليوم، أيام السلسلة، المراجعة، الهدايا)
-const meState = () => ({ goal: P.goal || 0, goalAt: P.goalAt || 0, today: P.today || null, days: (P.days || []).slice(-60), miss: P.miss || {}, gifts: P.gifts || [], champ: P.champ || [] });
+const meState = () => ({ goal: P.goal || 0, goalAt: P.goalAt || 0, today: P.today || null, days: (P.days || []).slice(-60), miss: P.miss || {}, gifts: P.gifts || [], champ: P.champ || [], read: P.read || {} });
 function mergeMine(me, d) {
   const m = d.me || {}, w = d.wk;
   if (m.goal && !me.goal) me.goal = m.goal;
@@ -1384,6 +1394,8 @@ function mergeMine(me, d) {
   if (m.miss && !me.miss) me.miss = m.miss;
   if (Array.isArray(m.gifts)) me.gifts = [...new Set((me.gifts || []).concat(m.gifts))];
   if (Array.isArray(m.champ)) { me.champ = me.champ || []; m.champ.forEach(c => { if (c && !me.champ.some(x => x.wk === c.wk)) me.champ.push(c); }); }
+  // ما قرأه في «اقرأ أنت» على أجهزته الأخرى: لا يُعاد
+  if (m.read && typeof m.read === "object") { me.read = me.read || {}; Object.keys(m.read).forEach(n => { if (Array.isArray(m.read[n])) me.read[n] = [...new Set((me.read[n] || []).concat(m.read[n]))]; }); }
   if (w && w.id) { if (!me.wk || w.id > me.wk.id) me.wk = w; else if (w.id === me.wk.id && w.pts > me.wk.pts) me.wk.pts = w.pts; }
 }
 function applyServer(me, s) {
@@ -2110,6 +2122,8 @@ function bottomNav(on, hasHw) {
 }
 
 function Lesson() {
+  // أداة التصحيح محمّلة من قبل: تُجهَّز في الخلفية لتكون جاهزة عند «اقرأ أنت»
+  if (asrOn() && DB.asrReady && READ_SET[CUR] && !ASR.loaded()) setTimeout(() => ASR.load().catch(() => {}), 1500);
   if (CUR === 4) warmAudio(L4_LETTERS.flatMap(l => HARAKAT.flatMap(h => [l4File(l, h), l4File(l, h, true)])));
   const n = CUR, D = LDEF[n], L = LP(n);
   let html = bar("الدرس " + ORDINALS[n - 1] + ": " + LESSONS[n - 1], "home");
@@ -2511,11 +2525,13 @@ function readBox(el, it, onJudge) {
     if (!show(`<p class="rmnow">جارٍ تجهيز أداة التصحيح...</p><div class="rmbar"><i></i></div>`)) return;
     const bar = el.querySelector(".rmbar i");
     ASR.load((L, S) => { if (bar) bar.style.width = (100 * L / S) + "%"; })
-      .then(() => { DB.asrReady = true; save(); ready(); })
+      .then(() => { if (!DB.asrReady) { DB.asrReady = true; save(); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {} } ready(); })
       .catch(() => { if (show(`<p class="rmres">تعذّر تجهيز أداة التصحيح. تأكّد من الإنترنت ثم حاول.</p><button class="go small ghost" data-rb="dl">حاول مرة أخرى</button>`)) el.querySelector('[data-rb="dl"]').onclick = load; });
   };
   if (ASR.loaded()) return ready();
   show(`<p class="rmnow">...</p>`);
+  // حُمّلت من قبل: تُجهَّز بصمت من ذاكرة الجهاز، دون سؤال
+  if (DB.asrReady) return load();
   ASR.cached().then(c => {
     if (c) return load();
     const cn = navigator.connection, cell = !!(cn && (cn.type === "cellular" || cn.saveData));
