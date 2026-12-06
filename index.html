@@ -2123,7 +2123,7 @@ function bottomNav(on, hasHw) {
 
 function Lesson() {
   // أداة التصحيح محمّلة من قبل: تُجهَّز في الخلفية لتكون جاهزة عند «اقرأ أنت»
-  if (asrOn() && DB.asrReady && READ_SET[CUR] && !ASR.loaded()) setTimeout(() => ASR.load().catch(() => {}), 1500);
+  if (asrOn() && DB.asrReady2 && READ_SET[CUR] && !ASR.loaded()) setTimeout(() => ASR.load().catch(() => {}), 1500);
   if (CUR === 4) warmAudio(L4_LETTERS.flatMap(l => HARAKAT.flatMap(h => [l4File(l, h), l4File(l, h, true)])));
   const n = CUR, D = LDEF[n], L = LP(n);
   let html = bar("الدرس " + ORDINALS[n - 1] + ": " + LESSONS[n - 1], "home");
@@ -2454,9 +2454,15 @@ const readShow = (it) => it.word ? `<p class="rdtag ${it.spell ? "sp" : ""}">${i
   : `<div class="target rdword rdletter">${it.L.c}</div><p class="rdq">ما اسم هذا الحرف؟</p>`;
 const readListen = (it) => it.word ? spellH(it.word, null, null) : sayLetter(it.L);
 // الحكم: الكلمة بين صيغها بحركات أخرى، أو اسم الحرف بين أسماء الحروف كلها (مع تسامح في المتقاربين مثل ق/ك)
+const LETTER_NEAR = ["بتثني", "جحخ", "دذ", "رز", "سشص", "صض", "طظ", "عغء", "فق", "قك", "تط", "دض", "ذزظ", "هحة", "ءا", "لن", "مب", "وي"];
 async function readJudge(pcm, it) {
   if (it.word) return ASR.judge(pcm, it.word);
-  const names = LETTERS.map(l => l.say), r = await ASR.rank(pcm, names), me = r.find(x => x.v === it.L.say);
+  // المقارنة بالحروف الأقرب شكلاً وصوتاً فقط (لا بالتسعة والعشرين): أسرع بكثير
+  const T = it.L.c, near = LETTER_NEAR.filter(g => g.includes(T)).join("").split("").filter(c => c !== T);
+  const pool = LETTERS.filter(l => l.c !== T), byC = c => pool.find(l => l.c === c);
+  const others = [...new Set(near)].map(byC).filter(Boolean).slice(0, 7);
+  pick(pool.filter(l => others.indexOf(l) < 0), 7 - others.length).forEach(l => others.push(l));
+  const names = [it.L.say, ...others.map(l => l.say)], r = await ASR.rank(pcm, names), me = r.find(x => x.v === it.L.say);
   const ok = r[0].v === it.L.say || (r[1] === me && r[0].lp - me.lp < 2.5);
   return { ok, heard: r[0].v, letter: "" };
 }
@@ -2525,13 +2531,13 @@ function readBox(el, it, onJudge) {
     if (!show(`<p class="rmnow">جارٍ تجهيز أداة التصحيح...</p><div class="rmbar"><i></i></div>`)) return;
     const bar = el.querySelector(".rmbar i");
     ASR.load((L, S) => { if (bar) bar.style.width = (100 * L / S) + "%"; })
-      .then(() => { if (!DB.asrReady) { DB.asrReady = true; save(); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {} } ready(); })
+      .then(() => { if (!DB.asrReady2) { DB.asrReady2 = true; save(); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {} } ready(); })
       .catch(() => { if (show(`<p class="rmres">تعذّر تجهيز أداة التصحيح. تأكّد من الإنترنت ثم حاول.</p><button class="go small ghost" data-rb="dl">حاول مرة أخرى</button>`)) el.querySelector('[data-rb="dl"]').onclick = load; });
   };
   if (ASR.loaded()) return ready();
   show(`<p class="rmnow">...</p>`);
   // حُمّلت من قبل: تُجهَّز بصمت من ذاكرة الجهاز، دون سؤال
-  if (DB.asrReady) return load();
+  if (DB.asrReady2) return load();
   ASR.cached().then(c => {
     if (c) return load();
     const cn = navigator.connection, cell = !!(cn && (cn.type === "cellular" || cn.saveData));
@@ -2624,7 +2630,7 @@ function readSpell(it, box, items, done, goK) {
 // سؤال قراءة في الاختبار: يُستبدل بسؤال عادي إن لم يستطع الطالب القراءة
 const qRead = (n, it, alt) => ({ read: it, hint: "read", alt, ask: readShow(it), speak: () => {}, opts: [], ans: it.key, key: `اقرأ «${it.word || it.L.name}»` });
 function withRead(n, questions) {
-  if (!asrOn() || !DB.asrReady || !READ_SET[n]) return questions;
+  if (!asrOn() || !DB.asrReady2 || !READ_SET[n]) return questions;
   const its = pick(readItems(n).filter(i => !i.spell), 2), qs = questions.slice();
   its.forEach((it, k) => { const at = qs.length - 1 - k * 3, alt = qs[at]; qs[at] = qRead(n, it, alt); });
   return qs;
