@@ -2454,15 +2454,10 @@ const readShow = (it) => it.word ? `<p class="rdtag ${it.spell ? "sp" : ""}">${i
   : `<div class="target rdword rdletter">${it.L.c}</div><p class="rdq">ما اسم هذا الحرف؟</p>`;
 const readListen = (it) => it.word ? spellH(it.word, null, null) : sayLetter(it.L);
 // الحكم: الكلمة بين صيغها بحركات أخرى، أو اسم الحرف بين أسماء الحروف كلها (مع تسامح في المتقاربين مثل ق/ك)
-const LETTER_NEAR = ["بتثني", "جحخ", "دذ", "رز", "سشص", "صض", "طظ", "عغء", "فق", "قك", "تط", "دض", "ذزظ", "هحة", "ءا", "لن", "مب", "وي"];
 async function readJudge(pcm, it) {
-  if (it.word) return ASR.judge(pcm, it.word);
-  // المقارنة بالحروف الأقرب شكلاً وصوتاً فقط (لا بالتسعة والعشرين): أسرع بكثير
-  const T = it.L.c, near = LETTER_NEAR.filter(g => g.includes(T)).join("").split("").filter(c => c !== T);
-  const pool = LETTERS.filter(l => l.c !== T), byC = c => pool.find(l => l.c === c);
-  const others = [...new Set(near)].map(byC).filter(Boolean).slice(0, 7);
-  pick(pool.filter(l => others.indexOf(l) < 0), 7 - others.length).forEach(l => others.push(l));
-  const names = [it.L.say, ...others.map(l => l.say)], r = await ASR.rank(pcm, names), me = r.find(x => x.v === it.L.say);
+  // الكلمة مع كلمات الدرس الأخرى: إن كانت إحداها الأقرب فقد قرأ كلمة أخرى («لم أفهم»)
+  if (it.word) return ASR.judge(pcm, it.word, (READ_SET[CUR] ? READ_SET[CUR]() : []).map(x => x.replace("~", "")).filter(x => x !== it.word));
+  const names = LETTERS.map(l => l.say), r = await ASR.rank(pcm, names), me = r.find(x => x.v === it.L.say);
   const ok = r[0].v === it.L.say || (r[1] === me && r[0].lp - me.lp < 2.5);
   return { ok, heard: r[0].v, letter: "" };
 }
@@ -2521,9 +2516,11 @@ function readBox(el, it, onJudge) {
     if (!show(`<p class="rmnow">${ic("mic")} اقرأ...</p><div class="rmbar"><i></i></div>`)) return;
     const bar = el.querySelector(".rmbar i");
     try {
-      const { pcm } = await ASR.record(3000, p => { if (bar) bar.style.width = (p * 100) + "%"; });
+      const { pcm, voiced } = await ASR.record(3000, p => { if (bar) bar.style.width = (p * 100) + "%"; });
+      if (!voiced) return ready(`<p class="rmres">لم أسمعك، اقرأ بصوت أوضح.</p>`);
       if (!show(`<p class="rmnow">${ic("listen")} أستمع إلى قراءتك...</p>`)) return;
       const J = await readJudge(pcm, it);
+      if (J.unsure) return ready(`<p class="rmres">لم أفهم قراءتك، اقرأ الكلمة المكتوبة مرة أخرى.</p>`);
       if (alive()) onJudge(J, ready);
     } catch (e) { ready(`<p class="rmres">${e && e.name === "NotAllowedError" ? "اسمح للموقع باستعمال الميكروفون ثم حاول." : "تعذّر التسجيل على هذا الجهاز."}</p>`); }
   };
@@ -2602,8 +2599,9 @@ function readSpell(it, box, items, done, goK) {
       box.innerHTML = `${show}<p class="rmnow">${ic("mic")} ...</p><div class="rmbar"><i></i></div>`;
       const bar = box.querySelector(".rmbar i");
       try {
-        const { pcm } = await ASR.record(4000, p => { if (bar) bar.style.width = (p * 100) + "%"; });
-        if (screen !== me) return; box.innerHTML = `${show}<p class="rmnow">${ic("listen")} أستمع...</p>`;
+        const { pcm, voiced } = await ASR.record(4000, p => { if (bar) bar.style.width = (p * 100) + "%"; });
+        if (screen !== me) return;
+        if (!voiced) return run(`<p class="rmres">لم أسمعك، اقرأ بصوت أوضح.</p>`); box.innerHTML = `${show}<p class="rmnow">${ic("listen")} أستمع...</p>`;
         const J = await spellJudge(pcm, st); if (screen !== me) return;
         if (!J.ok) screen.spBad = true;
         if (J.ok && screen.sp + 1 >= steps.length) { readNote(it, !screen.spBad); screen.spBad = false; }

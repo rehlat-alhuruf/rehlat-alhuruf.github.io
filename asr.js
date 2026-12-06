@@ -70,14 +70,17 @@ async function rank(pcm, list) {
       let sum = 0; for (let j = 0; j < n; j++) sum += Math.exp(d[o + j] - mx);
       lp += d[o + s[k + 1]] - mx - Math.log(sum);
     }
-    res.push({ v: list[b], i: b, lp });
+    res.push({ v: list[b], i: b, lp, n: s.length - PREFIX.length });   // n: عدد الرموز (للثقة: lp / n)
   });
   return res.sort((a, b) => b.lp - a.lp);
 }
 // الحكم على كلمة بحركاتها: هل الأقرب هو الكلمة نفسها أم صيغة بحركة أخرى؟
-async function judge(pcm, word) {
-  const V = variants(word), res = (await rank(pcm, V.list)).map(r => Object.assign(r, { pos: V.pos.get(r.v) }));
+// others: كلمات أخرى مختلفة الحروف؛ إن كانت إحداها الأقرب فالطالب قرأ شيئاً آخر (unsure: «لم أفهم»)
+async function judge(pcm, word, others) {
+  const V = variants(word), ex = (others || []).filter(o => !V.pos.has(o));
+  const res = (await rank(pcm, [...V.list, ...ex])).map(r => Object.assign(r, { pos: V.pos.get(r.v) }));
   const top = res[0], ok = top.v === word;
+  if (top.pos === undefined) return { ok: false, unsure: true, heard: top.v, letter: "", ranking: res };
   return { ok, heard: top.v, letter: ok ? "" : V.letters[top.pos][0], ranking: res };
 }
 // الحكم باختيار من قائمة (مثل اسم الحرف بين أسماء حروف أخرى)
@@ -110,7 +113,7 @@ async function record(ms, onTick) {
     const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
     const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
     const buf = await ctx.decodeAudioData(await blob.arrayBuffer()); ctx.close();
-    return { pcm: buf.getChannelData(0), blob };
+    return { pcm: buf.getChannelData(0), blob, voiced: spoke > 3 };   // voiced: هل تكلّم أصلاً؟
   } finally { stream.getTracks().forEach(t => t.stop()); }
 }
 

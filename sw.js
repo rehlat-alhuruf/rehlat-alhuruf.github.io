@@ -1,6 +1,6 @@
 // يحفظ الموقع والأصوات والخطوط على الجهاز ليعمل دون إنترنت
 // من إنشاء م. كريم عادل اللوح
-const CACHE = "rehlat-v97", LIB = "rehlat-lib";
+const CACHE = "rehlat-v98", LIB = "rehlat-lib";
 const LETTER_IDS = "alif ba ta tha jim hha kha dal dhal ra zay sin shin sad dad tta dha ain ghain fa qaf kaf lam mim nun ha waw hamza ya".split(" ");
 const CORE = ["./", "index.html", "teacher.html", "about.html", "privacy.html", "parent.html", "cert.js", "intro.js", "write.js", "icons.js", "badges.js", "fx.js", "theme.css?v=60", "three3d.js", "vendor/three.min.js", "audio/cheer/great1.mp3", "audio/cheer/great2.mp3", "audio/cheer/great3.mp3", "audio/cheer/great4.mp3", "audio/cheer/again1.mp3", "audio/cheer/again2.mp3", "audio/cheer/pass.mp3", "audio/cheer/badge.mp3", "voice.js", "asr.js", "studio.html", "voices.html", "vendor/anime.umd.min.js", "config.js", "manifest.webmanifest",
   "favicon.ico", "icons/rehla-32.png", "icons/rehla.svg", "icons/rehla-192.png", "icons/rehla-512.png", "icons/rehla-touch.png", "icons/wordmark-light.svg", "icons/wordmark-dark.svg", "icons/mark-stamp.svg", "lessons-meta.js", "audio/intro/1.mp3", "audio/intro/2.mp3", "audio/intro/3b.mp3", "audio/intro/4.mp3", "audio/intro/5.mp3", "audio/intro/l-alif.mp3", "audio/intro/l-qaf.mp3", "audio/intro/l-ra.mp3", "audio/intro/l-hamza.mp3", "vendor/qrcode.js", "report.html",
@@ -55,9 +55,13 @@ self.addEventListener("fetch", e => {
   const fresh = !isFont && (req.mode === "navigate" || /\.(html|js|css|webmanifest)$/.test(url.pathname) || url.pathname.endsWith("/"));
   if (fresh) {
     // الصفحات: من الشبكة أولاً حتى تصل التحديثات، ومن الذاكرة عند انقطاع الإنترنت
-    const nav = req.mode === "navigate";
-    e.respondWith(fetch(req, { cache: "no-cache" }).then(res => put(req, res)).catch(() =>
-      caches.match(req, { ignoreSearch: true }).then(h => h || (nav ? caches.match("index.html") : undefined))).then(r => nav ? isolate(r) : r));
+    const nav = req.mode === "navigate", iso = nav && /(\/|index\.html)$/.test(url.pathname);   // العزل لصفحة الطالب وحدها (فيها النموذج)
+    // الإنترنت البطيء: إن تأخّرت الشبكة أكثر من ثانيتين (وثانية للملفات) تُعرض النسخة المحفوظة فوراً، ويُكمل التحديث في الخلفية
+    const net = fetch(req, { cache: "no-cache" }).then(res => put(req, res));
+    const saved = () => caches.match(req, { ignoreSearch: true }).then(h => h || (nav ? caches.match("index.html") : undefined));
+    const slow = new Promise(r => setTimeout(r, !self.navigator.onLine ? 0 : nav ? 2000 : 1000)).then(saved).then(h => h || net);
+    e.respondWith(Promise.race([net.catch(saved), slow]).then(r => iso ? isolate(r) : r));
+    e.waitUntil(net.catch(() => {}));
   } else {
     // الأصوات والخطوط والأيقونات: من الذاكرة أولاً
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => put(req, res))));
