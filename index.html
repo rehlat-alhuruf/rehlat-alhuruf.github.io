@@ -2586,7 +2586,10 @@ function Read() {
 }
 // التهجئة خطوة خطوة: كل قطعة تُقرأ وتُحكم وحدها، والخطأ يُعاد وحده
 function readSpell(it, box, items, done, goK) {
-  const steps = spellSteps(it.word); screen.sp = screen.sp || 0;
+  const steps = spellSteps(it.word);
+  // الخطوة التي وصل إليها محفوظة: إن خرج في منتصف الكلمة يعود إليها
+  const spSave = (v) => { if (!P || TEACHER) return; P.readSp = P.readSp || {}; if (v) P.readSp[it.key] = v; else delete P.readSp[it.key]; save(); };
+  screen.sp = Math.min(screen.sp || (P && !TEACHER && P.readSp && P.readSp[it.key]) || 0, steps.length - 1);
   const st = steps[screen.sp], me = screen;
   const wEl = $app.querySelector(".rdword"); if (wEl) wEl.innerHTML = st.join ? unitsHtml(st.us, -1, true) : unitsHtml(unitsOf(it.word), st.i, true);
   const show = `<p class="rdstep">الخطوة ${screen.sp + 1} من ${steps.length}: ${st.join ? "اقرأ" : "قل"} <b>${st.say}</b></p>`;
@@ -2607,8 +2610,8 @@ function readSpell(it, box, items, done, goK) {
         if (J.ok && screen.sp + 1 >= steps.length) { readNote(it, !screen.spBad); screen.spBad = false; }
         if (J.ok) {
           sfx("ok");
-          if (screen.sp + 1 < steps.length) { screen.sp++; box.innerHTML = `<p class="rmres good">أحسنت! ✓</p>`; setTimeout(() => { if (screen === me) render(); }, 700); }
-          else { screen.sp = 0; if (done.indexOf(it.key) < 0) { done.push(it.key); if (!TEACHER) { addPoints(1); save(); } }
+          if (screen.sp + 1 < steps.length) { screen.sp++; spSave(screen.sp); box.innerHTML = `<p class="rmres good">أحسنت! ✓</p>`; setTimeout(() => { if (screen === me) render(); }, 700); }
+          else { screen.sp = 0; spSave(0); if (done.indexOf(it.key) < 0) { done.push(it.key); if (!TEACHER) { addPoints(1); save(); } }
             const pill = $app.querySelector(".bar .pill"); if (pill) pill.textContent = done.filter(k => items.some(i => i.key === k)).length + " من " + items.length;
             box.innerHTML = `<p class="rmres good">أحسنت! تهجّيتَ «${it.word}» ✓</p>${screen.k < items.length - 1 ? `<button class="go small gold" id="rgo">الكلمة التالية ‹</button>` : ""}`;
             const g = document.getElementById("rgo"); if (g) g.onclick = () => goK(screen.k + 1); }

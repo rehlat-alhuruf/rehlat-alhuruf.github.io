@@ -73,7 +73,7 @@ window.ic = function (name, cls) {
 window.ic.names = Object.keys(P);
 
 /* الرموز التعبيرية ← أيقونات مرسومة: كل نص يظهر في الصفحة (أزرار، رسائل، عناوين…) تُبدَّل رموزه بأيقونات الهوية */
-const EMO = { "⏳": "clock", "⌛": "clock", "🎙": "mic", "✅": "check", "☑": "check", "📝": "pen", "✏": "pen", "✍": "pen", "🏅": "medal", "🎖": "medal",
+const EMO = { "⏳": "clock", "⏰": "clock", "⌛": "clock", "🎙": "mic", "✅": "check", "☑": "check", "📝": "pen", "✏": "pen", "✍": "pen", "🏅": "medal", "🎖": "medal",
   "🥇": "medal:gold", "🥈": "medal:silver", "🥉": "medal:bronze", "🔊": "speaker", "🔈": "speaker", "🔇": "mute", "🤫": "mute", "🔔": "bell", "🔕": "belloff",
   "⭐": "star", "🌟": "star", "✨": "spark", "🎉": "spark", "💥": "spark", "🗑": "trash", "❌": "x", "➕": "plus", "🐦": "bird", "🔒": "lock", "🔐": "lock",
   "🔑": "key", "📋": "task", "🎯": "target", "🏆": "trophy", "🐘": "weight", "📴": "offline", "🖨": "print", "👧": "child", "🧒": "child", "🪪": "card",

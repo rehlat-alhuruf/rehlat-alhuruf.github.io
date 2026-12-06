@@ -12,7 +12,7 @@
 const ADMIN_USERNAME = "admin";
 const ADMIN_PASSWORD = "غير-هذه-الكلمة";
 
-const VERSION = 18;
+const VERSION = 19;
 const STUDENTS = "الطلاب";
 const EVENTS = "سجل النشاط";
 const TEACHERS = "المعلمون";
@@ -1548,9 +1548,66 @@ function weeklyEmail() {
 }
 // شغّلها مرة واحدة من المحرر: نسخة احتياطية كل جمعة، وبريد التقرير كل خميس
 function installTriggers() {
-  ScriptApp.getProjectTriggers().forEach(tr => { if (["backupNow", "weeklyEmail", "weeklyParents"].indexOf(tr.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(tr); });
+  ScriptApp.getProjectTriggers().forEach(tr => { if (["backupNow", "weeklyEmail", "weeklyParents", "archiveOld"].indexOf(tr.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(tr); });
+  ScriptApp.newTrigger("archiveOld").timeBased().onWeekDay(ScriptApp.WeekDay.FRIDAY).atHour(4).create();
   ScriptApp.newTrigger("weeklyParents").timeBased().onWeekDay(ScriptApp.WeekDay.THURSDAY).atHour(17).create();
   ScriptApp.newTrigger("backupNow").timeBased().onWeekDay(ScriptApp.WeekDay.FRIDAY).atHour(3).create();
   ScriptApp.newTrigger("weeklyEmail").timeBased().onWeekDay(ScriptApp.WeekDay.THURSDAY).atHour(18).create();
   backupNow();
+}
+
+/* ---------- حماية السجل (الإصدار 19): أرشفة لا حذف ----------
+   كل جمعة (بعد النسخة الاحتياطية): أسطر «سجل النشاط» و«الإجابات» الأقدم من 180 يوماً تُنقل إلى ملف مستقل
+   «رحلة الحروف - أرشيف السجل» في مجلد النسخ الاحتياطية، ولا يُحذف شيء قبل أن يُكتب في الأرشيف.
+   لا تُمسّ ورقة الطلاب (التقدّم والشهادات) ولا المعلمون ولا الحلقات، وكل ما يعرضه الموقع من آخر 90 يوماً أو أقل.
+   لا يعمل إلا إذا تجاوزت الورقة 20 ألف سطر، ويعمل على دفعات صغيرة حتى لا يؤخّر الطلاب. */
+const ARCHIVE_DAYS = 180, ARCHIVE_MIN_ROWS = 20000, ARCHIVE_CHUNK = 2000, ARCHIVE_NAME = "رحلة الحروف - أرشيف السجل";
+function archiveFile_() {
+  const id = props_().getProperty("ARCHIVE_ID");
+  if (id) { try { return SpreadsheetApp.openById(id); } catch (e) {} }
+  const ss = SpreadsheetApp.create(ARCHIVE_NAME);
+  const it = DriveApp.getFoldersByName(BACKUP_FOLDER), folder = it.hasNext() ? it.next() : DriveApp.createFolder(BACKUP_FOLDER);
+  DriveApp.getFileById(ss.getId()).moveTo(folder);
+  props_().setProperty("ARCHIVE_ID", ss.getId());
+  return ss;
+}
+function archiveSheet_(sh, width, started) {
+  const cutoff = Date.now() - ARCHIVE_DAYS * 864e5;
+  let moved = 0;
+  while (Date.now() - started < 4.5 * 60e3) {
+    const last = sh.getLastRow(); if (last - 1 <= ARCHIVE_MIN_ROWS) break;
+    const n = Math.min(ARCHIVE_CHUNK, last - 1 - ARCHIVE_MIN_ROWS);
+    const done = withLock_(() => {
+      const rows = sh.getRange(2, 1, n, width).getValues();
+      let k = 0;   // الأسطر مرتبة بالوقت تقريباً: نتوقف عند أول سطر أحدث من الحد
+      for (; k < rows.length; k++) { const t = rows[k][0] instanceof Date ? rows[k][0].getTime() : Date.parse(rows[k][0]) || 0; if (!t || t >= cutoff) break; }
+      if (!k) return 0;
+      const A = archiveFile_();
+      let a = A.getSheetByName(sh.getName());
+      if (!a) { a = A.insertSheet(sh.getName()); a.appendRow(sh.getRange(1, 1, 1, width).getValues()[0]); a.setFrozenRows(1); a.setRightToLeft(true); }
+      a.getRange(a.getLastRow() + 1, 1, k, width).setValues(rows.slice(0, k));
+      SpreadsheetApp.flush();
+      // تأكيد الكتابة في الأرشيف قبل الحذف من الأصل
+      const chk = a.getRange(a.getLastRow() - k + 1, 1, k, width).getValues();
+      if (String(chk[k - 1][0]) !== String(rows[k - 1][0]) || String(chk[0][width - 1]) !== String(rows[0][width - 1])) throw new Error("archive_verify");
+      sh.deleteRows(2, k);
+      return k;
+    });
+    moved += done; if (done < n) break;
+  }
+  return moved;
+}
+function archiveOld() {
+  const started = Date.now(), { ev } = sheets_();
+  let msg = "";
+  try {
+    const m1 = archiveSheet_(ev, EVENT_HEADERS.length, started), m2 = archiveSheet_(answersSheet_(), 6, started);
+    if (m1 || m2) msg += "نُقل إلى الأرشيف: " + m1 + " سطراً من سجل النشاط، و" + m2 + " من الإجابات.\n";
+  } catch (err) { msg += "تعذّرت الأرشفة هذه المرة ولم يُحذف شيء: " + (err && err.message || err) + "\n"; }
+  // تنبيه قبل امتلاء الجدول (حد Google: 10 ملايين خلية)
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const cells = ss.getSheets().reduce((a, sh) => a + sh.getMaxRows() * sh.getMaxColumns(), 0);
+  if (cells > 7e6) msg += "تنبيه: الجدول يستعمل " + Math.round(cells / 1e5) / 10 + " مليون خلية من 10 ملايين. أخبر المطوّر.\n";
+  if (msg) try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), "حماية السجل — رحلة الحروف", msg); } catch (e) {}
+  return msg || "لا حاجة للأرشفة الآن";
 }
