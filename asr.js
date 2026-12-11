@@ -20,11 +20,32 @@ function variants(w) {
   return { list: [...out.keys()], pos: out, letters: L };
 }
 
+// قائمة المفردات تُحفظ في ذاكرة المكتبة (لا تُمسح) فتعمل دون إنترنت
+async function vocab(url) {
+  let c = null; try { c = await caches.open("rehlat-lib"); } catch (e) {}
+  const hit = c && await c.match(url);
+  if (hit) return hit.json();
+  const r = await fetch(url); if (!r.ok) throw new Error("vocab " + r.status);
+  if (c) await c.put(url, r.clone());
+  return r.json();
+}
+// مهلة: إن علق التجهيز (جهاز ضعيف) يُرفض الوعد فتظهر «حاول مرة أخرى» بدل الانتظار بلا نهاية
+const TIMEOUT = 60000; let inner = null;
 function load(onProgress) {
   if (model) return Promise.resolve();
   if (loading) return loading;
-  loading = (async () => {
+  // إعادة المحاولة بعد المهلة تنتظر التجهيز الجاري نفسه إن كان ما زال يعمل
+  if (!inner) { inner = load_(onProgress); inner.catch(() => { inner = null; }); }
+  const p = inner;
+  loading = Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), TIMEOUT))]);
+  loading.catch(() => { loading = null; });
+  return loading;
+}
+function load_(onProgress) {
+  return (async () => {
     T = await import(LIB);
+    // خيط واحد: الخيوط المتعددة كانت تعلق أو تنفد ذاكرتها على بعض الأجهزة، ولا تُسرّع الجوال
+    T.env.backends.onnx.wasm.numThreads = 1;
     T.env.allowRemoteModels = false; T.env.allowLocalModels = true;
     T.env.localModelPath = new URL("models/", document.baseURI).href;
     const files = {}, progress_callback = (p) => {
@@ -32,7 +53,7 @@ function load(onProgress) {
       files[p.file] = [p.loaded, p.total];
       const v = Object.values(files); onProgress(v.reduce((a, x) => a + x[0], 0), v.reduce((a, x) => a + x[1], 0));
     };
-    const keep = await (await fetch(T.env.localModelPath + MODEL + "/vocab_keep.json")).json();
+    const keep = await vocab(T.env.localModelPath + MODEL + "/vocab_keep.json");
     MAP = new Map(keep.map((x, i) => [x, i])); PREFIX = ids(PREFIX0); EOS = ids([EOS0])[0];
     proc = await T.AutoProcessor.from_pretrained(MODEL);
     tok = await T.AutoTokenizer.from_pretrained(MODEL);
@@ -40,8 +61,6 @@ function load(onProgress) {
     // حذف النسخة الأولى (71 ميغا) من ذاكرة الجهاز إن وُجدت
     caches.open("transformers-cache").then(c => c.keys().then(ks => ks.forEach(k => { if (k.url.includes("/" + OLD + "/")) c.delete(k); }))).catch(() => {});
   })();
-  loading.catch(() => { loading = null; });
-  return loading;
 }
 
 // ترتيب نصوص مرشّحة حسب قربها مما سُمع (دفعة واحدة): مجموع لوغاريتم احتمال رموز كل نص بعد البادئة

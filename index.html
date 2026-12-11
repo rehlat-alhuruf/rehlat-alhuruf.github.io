@@ -1479,7 +1479,7 @@ async function syncDown() {
 }
 async function loadGroups() {
   if (!CFG.backendUrl || !navigator.onLine) return;
-  try { const j = await api({ action: "groups" }); if (j.features) { const was = asrOn(); DB.feat = j.features; save(); if (was !== asrOn() && screen.name === "lesson") render(); }
+  try { const j = await api({ action: "groups" }); if (j.features) { const was = asrOn(); DB.feat = j.features; save(); if (was !== asrOn() && screen.name === "lesson") render(); warmAsr(); }
     if (Array.isArray(j.groups)) { DB.groups = j.groups; DB.groupTeachers = j.teachers || {}; save(); if (screen.name === "login") refreshGroupField(); } } catch (e) {}
 }
 
@@ -2122,8 +2122,7 @@ function bottomNav(on, hasHw) {
 }
 
 function Lesson() {
-  // أداة التصحيح محمّلة من قبل: تُجهَّز في الخلفية لتكون جاهزة عند «اقرأ أنت»
-  if (asrOn() && DB.asrReady2 && READ_SET[CUR] && !ASR.loaded()) setTimeout(() => ASR.load().catch(() => {}), 1500);
+  warmAsr();
   if (CUR === 4) warmAudio(L4_LETTERS.flatMap(l => HARAKAT.flatMap(h => [l4File(l, h), l4File(l, h, true)])));
   const n = CUR, D = LDEF[n], L = LP(n);
   let html = bar("الدرس " + ORDINALS[n - 1] + ": " + LESSONS[n - 1], "home");
@@ -2438,6 +2437,8 @@ function startQuiz(cfg) { cfg.lesson = cfg.lesson || CUR; cfg.intro = cfg.intro 
 const QKEY = { listen: "اسمع واختر", same: "طابق الشكل", shape: "الحرف الملوّن", l4listen: "اسمع المقطع", l4haraka: "اسمع الحركة", l4word: "المقطع الملوّن" };
 /* ---------- «اقرأ أنت»: التصحيح الآلي للقراءة (asr.js، يشغّله المدير من «بنك الأصوات») ----------
    الدرس 1 و2: يرى الحرف ويقول اسمه · الدرس 3: اسم الحرف الملوّن في الكلمة · الدرس 4: يقرأ الكلمة بحركاتها */
+// أداة التصحيح محمّلة من قبل: تُجهَّز في الخلفية منذ فتح التطبيق لتكون جاهزة عند «اقرأ أنت»
+const warmAsr = () => { if (asrOn() && DB.asrReady2 && !ASR.loaded()) setTimeout(() => ASR.load().catch(() => {}), 2500); };
 const asrOn = () => !!(window.ASR && ASR.supported() && ((DB.feat && DB.feat.asr) || /[?&]asr\b/.test(location.search)));
 const READ_SET = {
   1: () => "بتجدرسمن".split("").map(byChar),
@@ -2525,11 +2526,12 @@ function readBox(el, it, onJudge) {
     } catch (e) { ready(`<p class="rmres">${e && e.name === "NotAllowedError" ? "اسمح للموقع باستعمال الميكروفون ثم حاول." : "تعذّر التسجيل على هذا الجهاز."}</p>`); }
   };
   const load = () => {
-    if (!show(`<p class="rmnow">جارٍ تجهيز أداة التصحيح...</p><div class="rmbar"><i></i></div>`)) return;
+    // محمّلة من قبل: التجهيز من ذاكرة الجهاز لحظات، بلا شريط
+    if (!show(DB.asrReady2 ? `<p class="rmnow">أداة التصحيح تتجهّز، لحظات ويكون جاهزاً...</p>` : `<p class="rmnow">جارٍ تحميل أداة التصحيح...</p><div class="rmbar"><i></i></div>`)) return;
     const bar = el.querySelector(".rmbar i");
     ASR.load((L, S) => { if (bar) bar.style.width = (100 * L / S) + "%"; })
       .then(() => { if (!DB.asrReady2) { DB.asrReady2 = true; save(); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {} } ready(); })
-      .catch(() => { if (show(`<p class="rmres">تعذّر تجهيز أداة التصحيح. تأكّد من الإنترنت ثم حاول.</p><button class="go small ghost" data-rb="dl">حاول مرة أخرى</button>`)) el.querySelector('[data-rb="dl"]').onclick = load; });
+      .catch((e) => { if (show(`<p class="rmres">${e && e.message === "timeout" ? "تأخّر تجهيز أداة التصحيح على هذا الجهاز. أغلق التطبيقات الأخرى ثم حاول." : DB.asrReady2 ? "تعذّر تجهيز أداة التصحيح." : "تعذّر تحميل أداة التصحيح. تأكّد من الإنترنت ثم حاول."}</p><button class="go small ghost" data-rb="dl">حاول مرة أخرى</button>`)) el.querySelector('[data-rb="dl"]').onclick = load; });
   };
   if (ASR.loaded()) return ready();
   show(`<p class="rmnow">...</p>`);
@@ -3064,7 +3066,10 @@ window.addEventListener("online", () => { syncDown(); loadGroups(); });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
+  // تحميل كل الأصوات في الخلفية لتعمل دون إنترنت (الجديد والمعدَّل فقط)
+  setTimeout(() => navigator.serviceWorker.ready.then(r => { const c = navigator.connection; if (r.active && !(c && c.saveData)) r.active.postMessage("media-sync"); }).catch(() => {}), 6000);
 }
+warmAsr();
 })();
 </script>
 </body>

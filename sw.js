@@ -1,10 +1,8 @@
 // يحفظ الموقع والأصوات والخطوط على الجهاز ليعمل دون إنترنت
 // من إنشاء م. كريم عادل اللوح
-const CACHE = "rehlat-v99", LIB = "rehlat-lib";
-const LETTER_IDS = "alif ba ta tha jim hha kha dal dhal ra zay sin shin sad dad tta dha ain ghain fa qaf kaf lam mim nun ha waw hamza ya".split(" ");
-const CORE = ["./", "index.html", "teacher.html", "about.html", "privacy.html", "parent.html", "cert.js", "intro.js", "write.js", "icons.js", "badges.js", "fx.js", "theme.css?v=60", "three3d.js", "vendor/three.min.js", "audio/cheer/great1.mp3", "audio/cheer/great2.mp3", "audio/cheer/great3.mp3", "audio/cheer/great4.mp3", "audio/cheer/again1.mp3", "audio/cheer/again2.mp3", "audio/cheer/pass.mp3", "audio/cheer/badge.mp3", "voice.js", "asr.js", "studio.html", "voices.html", "vendor/anime.umd.min.js", "config.js", "manifest.webmanifest",
-  "favicon.ico", "icons/rehla-32.png", "icons/rehla.svg", "icons/rehla-192.png", "icons/rehla-512.png", "icons/rehla-touch.png", "icons/wordmark-light.svg", "icons/wordmark-dark.svg", "icons/mark-stamp.svg", "lessons-meta.js", "audio/intro/1.mp3", "audio/intro/2.mp3", "audio/intro/3b.mp3", "audio/intro/4.mp3", "audio/intro/5.mp3", "audio/intro/l-alif.mp3", "audio/intro/l-qaf.mp3", "audio/intro/l-ra.mp3", "audio/intro/l-hamza.mp3", "vendor/qrcode.js", "report.html",
-  ...LETTER_IDS.map(id => `audio/letters/${id}.mp3`)];
+const CACHE = "rehlat-v100", LIB = "rehlat-lib", MEDIA = "rehlat-media";
+const CORE = ["./", "index.html", "teacher.html", "about.html", "privacy.html", "parent.html", "cert.js", "intro.js", "write.js", "icons.js", "badges.js", "fx.js", "theme.css?v=60", "three3d.js", "vendor/three.min.js", "voice.js", "asr.js", "studio.html", "voices.html", "vendor/anime.umd.min.js", "config.js", "manifest.webmanifest",
+  "favicon.ico", "icons/rehla-32.png", "icons/rehla.svg", "icons/rehla-192.png", "icons/rehla-512.png", "icons/rehla-touch.png", "icons/wordmark-light.svg", "icons/wordmark-dark.svg", "icons/mark-stamp.svg", "lessons-meta.js", "vendor/qrcode.js", "report.html"];
 const FONTS_CSS = "https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700;800&family=Noto+Naskh+Arabic:wght@700&display=swap";
 
 self.addEventListener("install", e => {
@@ -22,17 +20,31 @@ self.addEventListener("install", e => {
   self.skipWaiting();
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== LIB && k !== "rehlat-state").map(k => caches.delete(k)))));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== LIB && k !== MEDIA && k !== "rehlat-state" && k !== "transformers-cache").map(k => caches.delete(k)))));
   self.clients.claim();
 });
 
-// صفحات الموقع «معزولة» (عزل المصدر) ليعمل نموذج التصحيح على عدة أنوية فيكون أسرع
-const isolate = (res) => {
-  if (!res || res.status !== 200 || res.type === "opaque") return res;
-  const h = new Headers(res.headers);
-  h.set("Cross-Origin-Opener-Policy", "same-origin"); h.set("Cross-Origin-Embedder-Policy", "credentialless");
-  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
-};
+/* الأصوات كلها (~7 ميغا) في ذاكرة مستقلة لا تُمسح مع تحديثات الموقع، فتعمل دون إنترنت حتى لو لم تُسمع من قبل.
+   audio/list.json فيه بصمة لكل ملف: يُحمَّل الجديد والمعدَّل وحده، ويُحذف ما لم يعد موجوداً. */
+let syncing = null;
+function mediaSync() {
+  if (syncing) return syncing;
+  syncing = (async () => {
+    const c = await caches.open(MEDIA), base = new URL("audio/", self.registration.scope).href;
+    const r = await fetch(base + "list.json", { cache: "no-cache" }); if (!r.ok) return;
+    const list = await r.json(), oldR = await c.match("/__media-list"), old = oldR ? await oldR.json() : {};
+    const todo = Object.keys(list).filter(k => old[k] !== list[k]);
+    for (let i = 0; i < todo.length; i += 6) {
+      await Promise.all(todo.slice(i, i + 6).map(async k => {
+        const res = await fetch(base + k, { cache: "no-cache" }).catch(() => null);
+        if (res && res.ok) { await c.put(base + k, res); old[k] = list[k]; }
+      }));
+    }
+    for (const k of Object.keys(old)) if (!(k in list)) { await c.delete(base + k); delete old[k]; }
+    await c.put("/__media-list", new Response(JSON.stringify(old), { headers: { "Content-Type": "application/json" } }));
+  })().finally(() => { syncing = null; });
+  return syncing;
+}
 const put = (req, res) => {
   if (res && (res.ok || res.type === "opaque")) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
   return res;
@@ -44,6 +56,11 @@ self.addEventListener("fetch", e => {
   const url = new URL(req.url);
   // سجل المعلم (Google): لا يُخزَّن، فالبيانات يجب أن تكون حديثة
   if (url.hostname.endsWith("google.com") || url.hostname.endsWith("googleusercontent.com")) return;
+  // الأصوات: من ذاكرة الأصوات أولاً
+  if (url.pathname.includes("/audio/") && url.origin === self.location.origin && !url.pathname.endsWith(".json")) {
+    e.respondWith(caches.open(MEDIA).then(c => c.match(req, { ignoreSearch: true }).then(hit => hit || caches.match(req, { ignoreSearch: true }).then(h2 => h2 || fetch(req).then(res => { if (res.ok && res.status === 200) c.put(req, res.clone()); return res; })))));
+    return;
+  }
   // ملفات النموذج تخزّنها المكتبة نفسها (transformers-cache)
   if (url.pathname.includes("/models/")) return;
   // مكتبة التصحيح: تُحفظ مرة واحدة في ذاكرة مستقلة لا تُمسح مع تحديثات الموقع، فتعمل دون إنترنت
@@ -55,12 +72,12 @@ self.addEventListener("fetch", e => {
   const fresh = !isFont && (req.mode === "navigate" || /\.(html|js|css|webmanifest)$/.test(url.pathname) || url.pathname.endsWith("/"));
   if (fresh) {
     // الصفحات: من الشبكة أولاً حتى تصل التحديثات، ومن الذاكرة عند انقطاع الإنترنت
-    const nav = req.mode === "navigate", iso = nav && /(\/|index\.html)$/.test(url.pathname);   // العزل لصفحة الطالب وحدها (فيها النموذج)
+    const nav = req.mode === "navigate";
     // الإنترنت البطيء: إن تأخّرت الشبكة أكثر من ثانيتين (وثانية للملفات) تُعرض النسخة المحفوظة فوراً، ويُكمل التحديث في الخلفية
     const net = fetch(req, { cache: "no-cache" }).then(res => put(req, res));
     const saved = () => caches.match(req, { ignoreSearch: true }).then(h => h || (nav ? caches.match("index.html") : undefined));
     const slow = new Promise(r => setTimeout(r, !self.navigator.onLine ? 0 : nav ? 2000 : 1000)).then(saved).then(h => h || net);
-    e.respondWith(Promise.race([net.catch(saved), slow]).then(r => iso ? isolate(r) : r));
+    e.respondWith(Promise.race([net.catch(saved), slow]));
     e.waitUntil(net.catch(() => {}));
   } else {
     // الأصوات والخطوط والأيقونات: من الذاكرة أولاً
@@ -84,7 +101,7 @@ async function remindCheck() {
   } catch (e) {}
 }
 self.addEventListener("periodicsync", e => { if (e.tag === "daily-reminder") e.waitUntil(remindCheck()); });
-self.addEventListener("message", e => { if (e.data === "remind-check") e.waitUntil ? e.waitUntil(remindCheck()) : remindCheck(); });
+self.addEventListener("message", e => { if (e.data === "media-sync") { e.waitUntil(mediaSync().catch(() => {})); return; } if (e.data === "remind-check") e.waitUntil ? e.waitUntil(remindCheck()) : remindCheck(); });
 self.addEventListener("notificationclick", e => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => list.length ? list[0].focus() : self.clients.openWindow("./")));

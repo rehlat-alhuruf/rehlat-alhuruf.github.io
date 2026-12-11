@@ -254,7 +254,7 @@ const errText = (e) => ERR[e] || ("خطأ: " + e);
 let cred = null; try { cred = JSON.parse(sessionStorage.getItem("teacher-cred") || "null"); } catch (e) {}
 const UI = { picked: new Set(), tab: "students", sel: null, q: "", grp: "", sortBy: "lastSeen", lastCode: null, confirm: null, editT: null, editG: null };
 let wdata = null, sdata = null, adata = null, hwdata = null, vdata = null, rdata = null;
-let data = null, tdata = null, gdata = null, loginErr = "", offline = false, cachedAt = null;
+let data = null, tdata = null, gdata = null, loginErr = "", offline = false, cachedAt = null, syncing = false;
 /* نسخة محفوظة من آخر بيانات، لعرضها دون إنترنت (على جهاز المعلم فقط) */
 async function sha(t) {
   try { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
@@ -313,6 +313,10 @@ let lastAct = Date.now();
 setInterval(() => { if (cred && Date.now() - lastAct > IDLE_MIN * 60000) { loginErr = `خرجت تلقائياً بعد ${IDLE_MIN} دقيقة دون استعمال. ادخل مرة أخرى.`; logout(); } }, 30000);
 
 async function load() {
+  syncing = true; const sb = $("syncing"); if (sb) sb.hidden = false;
+  try { await load_(); } finally { syncing = false; const b = $("syncing"); if (b) b.hidden = true; }
+}
+async function load_() {
   const j = await call("data");
   if (j.error === "wrong_password") { loginErr = errText(j.error); return logout(); }
   if (j.error === "network") {
@@ -321,10 +325,10 @@ async function load() {
   }
   if (j.error) { loginErr = errText(j.error); if (!data) { cred = null; } render(); return; }
   data = j; loginErr = ""; offline = false; saveCache(j);
-  if (Number(j.version) >= 13) await loadRequests();
-  if (data.me.admin && UI.tab === "teachers") await loadTeachers();
+  render();
+  // البقية معاً في الخلفية (لا ينتظر بعضها بعضاً)
+  await Promise.all([Number(j.version) >= 13 ? loadRequests() : 0, data.me.admin && UI.tab === "teachers" ? loadTeachers() : 0, data.me.admin && UI.tab === "groups" ? loadGroups() : 0]);
   window.addEventListener("online", () => { if (offline) load(); }, { once: true });
-  if (data.me.admin && UI.tab === "groups") await loadGroups();
   render();
 }
 async function loadStats() { const j = await call("stats"); sdata = j.error ? { error: j.error } : j; }
@@ -345,6 +349,7 @@ function render() {
     root.innerHTML = `<div class="panel login"><h1>سجل المعلم</h1><p>لم يُربط الموقع بسجل بعد. اتبع خطوات «ربط سجل المعلم» في README.md ثم ضع الرابط في config.js.</p></div>`;
     return;
   }
+  if (cred && !data && syncing) { root.innerHTML = `<div class="panel login"><h1>سجل المعلم</h1><p class="muted">جارٍ الدخول...</p></div>` + credit(); return; }
   if (!cred || !data) return renderLogin();
   const me = data.me;
   const tabs = me.admin
@@ -356,7 +361,7 @@ function render() {
     <span class="who"><span class="chip ${me.admin ? "adm" : "grp"}">${me.main ? "المدير" : me.admin ? "مدير مساعد" : "معلم"}</span> <b>${esc(me.name)}</b>
       <span class="muted">${me.admin ? "· كل الحلقات" : (me.groups || []).length ? "· " + me.groups.map(esc).join("، ") : "· لا حلقات بعد"}</span></span>
     <a class="btn ghost" href="index.html#teacher">👁️ استعراض الدروس</a>
-    <button class="btn ghost" id="refresh">↻ تحديث</button><button class="btn ghost" id="out">خروج</button></header>
+    <span class="muted" id="syncing" ${syncing ? "" : "hidden"}>يتحدّث...</span><button class="btn ghost" id="refresh">↻ تحديث</button><button class="btn ghost" id="out">خروج</button></header>
   <nav class="tabs" role="tablist">${tabs.map(([k, l]) => `<button class="tab ${UI.tab === k ? "on" : ""}" role="tab" aria-selected="${UI.tab === k}" data-tab="${k}">${l}</button>`).join("")}</nav>`;
   if (!offline && !(Number(data.version) >= NEED_VERSION)) h += `<div class="warnbar"><b>⚠️ كود الجدول المنشور قديم${data.version ? " (الإصدار " + esc(data.version) + ")" : ""}، والمطلوب الإصدار ${NEED_VERSION}.</b>
     ${Number(data.version) >= 6 ? "لذلك لا تعمل الميزات الجديدة (الواجبات وبنك الأصوات)." : "لذلك لا يُحفظ تقدّم الدروس من الثاني فما بعد، وتظهر الشهادات ناقصة."} الحل (مرة واحدة):
@@ -428,7 +433,7 @@ function renderLogin() {
     cred = { user: $("un").value.trim(), pass: $("pw").value };
     loginErr = ""; AUTH.msg = "";
     try { sessionStorage.setItem("teacher-cred", JSON.stringify(cred)); } catch (x) {}
-    busy(e.submitter, load);
+    (async () => { const c = await readCache(); if (c) { data = c.data; cachedAt = c.at; } syncing = true; render(); load(); })();
   };
   if ($("sf")) $("sf").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, async () => {
     if ($("sp").value !== $("sp2").value) return fail({ error: "pass_mismatch" });
@@ -1270,8 +1275,11 @@ function bindAccount() {
   }); };
 }
 
-render();
-if (cred && CFG.backendUrl) load();
+// الدخول المحفوظ: تُعرض آخر بيانات محفوظة فوراً، ثم تتحدّث في الخلفية
+(async () => {
+  if (cred && CFG.backendUrl) { const c = await readCache(); if (c) { data = c.data; cachedAt = c.at; } syncing = true; render(); load(); }
+  else render();
+})();
 setInterval(() => { if (data && cred && UI.tab === "students" && !document.activeElement.matches("input, select")) load(); }, 60000);
 })();
 </script>
