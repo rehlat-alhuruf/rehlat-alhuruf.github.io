@@ -880,13 +880,17 @@ const L4_WORDS = [
   ["سَمِعَ","لَبِثَ","شَهِدَ","وَسِعَ","تَجِدَ","شِيَعِ","أَذِنَ","شَرِبَ","بِيَدِكَ","كَرِهَ","عَلِمَ","نَسِيَ","سَخِطَ","غَضِبَ","سَخِرَ","رَضِيَ","بَخِلَ"],
   ["طُبِعَ","فَهُوَ","رُسُلُ","سُئِلَ","أُذُنُ","قُضِيَ","وُضِعَ","وَنُذُرِ","عُرِضَ","ضُرِبَ","قُتِلَ","خُلِقَ","وَجُمِعَ","أَعِظُكَ","صُحُفِ","ظُلِمَ","غُلِبَتِ","قُرِئَ"]
 ];
-// كلمات الدرس الخامس (الكتاب ص 14–18). تُركت الكلمات التي فيها سكون أو ألف مقصورة (سُدًى، طُوًى، نَصَرَكُمْ، وَقِهِمْ، مُسْفِرَةٌ) لدروس لاحقة
+// كلمات الدرس الخامس كما في الكتاب (ص 14–18)
 const L5_WORDS = [
-  ["حَسَنًا","شَطَطًا","طَبَقًا","كَذِبًا","صُحُفًا","كَلِمَةً","عَجَبًا","رُسُلًا","حَسَنَةً","بَطَرًا"],
+  ["حَسَنًا","شَطَطًا","سُدًى","طَبَقًا","كَذِبًا","صُحُفًا","كَلِمَةً","عَجَبًا","رُسُلًا","حَسَنَةً","بَطَرًا","طُوًى"],
   ["رَقَبَةٍ","هُمَزَةٍ","فَلَكٍ","كَبَدٍ","طَبَقٍ","وَسُعُرٍ","بِقَدَرٍ","شَجَرٍ","عَمَلٍ","رَجُلٍ","عَلَقَةٍ","بَلَدٍ"],
   ["كُتُبٌ","حُمُرٌ","حَرَجٌ","غَضَبٌ","قَتَرَةٌ","رُسُلٌ","أَحَدٌ","بَشَرٌ","غُرُفٌ","حَسَنَةٌ","غَبَرَةٌ","مَرَضٌ"],
-  ["كُتِبَ","ذُكِرَ","وُجِدَ","وَرَجِلِكَ","هُزُوًا","سَلَفًا","حَرَسًا","طَمَعًا","دَأَبًا","صَعَدًا","بَرَرَةٍ","لَهَبٍ","بِأَخٍ","رَقَبَةٍ","حَسَنٍ"]
+  ["كُتِبَ","ذُكِرَ","وُجِدَ","نَصَرَكُمْ","وَقِهِمْ","وَرَجِلِكَ","هُزُوًا","سَلَفًا","حَرَسًا","طَمَعًا","دَأَبًا","صَعَدًا","بَرَرَةٍ","لَهَبٍ","مُسْفِرَةٌ","بِأَخٍ","رَقَبَةٍ","حَسَنٍ"]
 ];
+// الحرف الساكن في الكلمة: «ميم سكون»، ثم ما قُرئ إلى هنا من تسجيل كامل (لا يُركَّب الساكن من المقاطع)
+const SUKUN_FILE = "audio/l5/sukun.mp3";
+const JOIN_FILES = { "نَصَرَكُمْ": "nasarakum", "وَقِهِمْ": "waqihim", "مُسْ": "mus", "مُسْفِ": "musfi", "مُسْفِرَ": "musfira", "مُسْفِرَةٌ": "musfiratun" };
+const joinFile = (pre) => JOIN_FILES[pre] ? `audio/l5/j/${JOIN_FILES[pre]}.mp3` : null;
 // الدرس 4 أو 5: الحركات/التنوين وكلماتها
 const MARKS = (n) => n === 5 ? [...TANWIN, MIXED] : HARAKAT;
 const WORDS_OF = (n) => n === 5 ? L5_WORDS : L4_WORDS;
@@ -895,13 +899,14 @@ const WORDS_OF = (n) => n === 5 ? L5_WORDS : L4_WORDS;
 //   audio/l4/<fatha|kasra|damma>/<id>-s.mp3   «بَ» وحدها
 //   audio/l4/<fatha|kasra|damma>/w<رقم>.mp3   تهجئة الكلمة كاملة كما في الفيديو
 const l4File = (L, H, s) => `audio/${H.dir}/${L.id}${s ? "-s" : ""}.mp3`;
-const l4L = (ch) => ch === "ة" ? TAM : L4_LETTERS.find(l => l.c === baseOf(ch)) || null;
+// الألف المقصورة بعد التنوين (سُدًى) لا تُلفظ: لا مقطع لها، والتهجئة «دال ألف فتحتان دَنْ»
+const l4L = (ch) => ch === "ى" ? null : ch === "ة" ? TAM : L4_LETTERS.find(l => l.c === baseOf(ch)) || null;
 const hOf = (m) => HARAKAT.find(h => h.m === m) || TANWIN.find(h => h.m === m) || null;
 // تقسيم الكلمة إلى مقاطع: حرف + حركته
 function unitsOf(w) {
   const out = [];
   for (const ch of w) {
-    if (isMark(ch) && out.length) { out[out.length - 1].s += ch; const h = hOf(ch); if (h) out[out.length - 1].H = h; }
+    if (isMark(ch) && out.length) { out[out.length - 1].s += ch; const h = hOf(ch); if (h) out[out.length - 1].H = h; if (ch === "ْ") out[out.length - 1].sk = true; }
     else out.push({ s: ch, L: l4L(ch), H: null });
   }
   return out;
@@ -938,12 +943,16 @@ async function spellH(w, file, onUnit) {
   if (file && await playFile(file, true)) { if (tok === spellToken && onUnit) onUnit(-1, us); return; }
   for (let i = 0; i < us.length; i++) {
     if (tok !== spellToken) return;
+    if (!us[i].L) continue;   // ألف تنوين الفتح أو الألف المقصورة: تُذكر مع ما قبلها
     if (onUnit) onUnit(i, us);
     // الكلمة تُركَّب من التسجيلات نفسها (تهجئة كل حرف بحركته)، بلا صوت مولَّد
-    if (us[i].L && us[i].H && !(await playFile(l4File(us[i].L, us[i].H), true)) && tok === spellToken && us[i].L !== TAM) await sayLetter(us[i].L, true);
+    if (us[i].L && us[i].sk) { await sayLetter(us[i].L, true); if (tok === spellToken) await playFile(SUKUN_FILE, true); }
+    else if (us[i].L && us[i].H && !(await playFile(l4File(us[i].L, us[i].H), true)) && tok === spellToken && us[i].L !== TAM) await sayLetter(us[i].L, true);
     if (tok !== spellToken) return;
     // ربط ما قُرئ بما قبله: المقاطع المسجّلة وحدها (بَ، كَ…) متتابعة: أَ ← أَكَ ← أَكَلَ
-    if (i > 0) { await gap(200); for (let k = 0; k <= i; k++) { if (tok !== spellToken) return; if (us[k].L && us[k].H) await playFile(l4File(us[k].L, us[k].H, true), true); } }
+    const jf = joinFile(us.slice(0, i + 1).map(x => x.s).join(""));
+    if (i > 0 && jf && us[i].L) { await gap(200); if (tok !== spellToken) return; await playFile(jf, true); }
+    else if (i > 0) { await gap(200); for (let k = 0; k <= i; k++) { if (tok !== spellToken) return; if (us[k].L && us[k].H) await playFile(l4File(us[k].L, us[k].H, true), true); } }
     await gap(250);
   }
   if (tok === spellToken && onUnit) onUnit(-1, us);
@@ -1318,7 +1327,11 @@ const LDEF = {
        stageChips: (i) => i < 3 ? ["ب","ت","ث"].map(c => sylOf(byChar(c), TANWIN[i])).join(" ") : "بًا بٍ بٌ", stageSub: (i) => i < 3 ? TANWIN[i].title : MIXED.title }
 };
 // الدرس الخامس يظهر حين تكتمل أصواته؛ للتجربة قبل ذلك: ?l5 في الرابط
-const AVAILABLE = /[?&]l5\b/.test(location.search) ? 5 : 4;            // الدروس الجاهزة حالياً
+const L5_ON = (() => { try {
+  if (/[?&]l5\b/.test(location.search)) localStorage.setItem("rehla-l5", "1");
+  return localStorage.getItem("rehla-l5") === "1" || !!sessionStorage.getItem("teacher-cred");   // المعلم يراه في «استعراض الدروس»
+} catch (e) { return false; } })();
+const AVAILABLE = L5_ON ? 5 : 4;            // الدروس الجاهزة حالياً
 let CUR = 1;                     // الدرس المفتوح الآن
 const blankLP = (n) => ({ stages: Array(LDEF[n].stages).fill(false), games: [false, false], best: 0, tries: 0, passedAt: 0 });
 function LP(n, who) {
@@ -2431,7 +2444,7 @@ function Stage4() {
       if (screen.name !== "stage") return;
       b.innerHTML = unitsHtml(us, i, true);
       sp.innerHTML = i === -2 ? "🔊 ..." : i === -1 ? `<b>${w}</b> ✓` :
-        `<b>${unitsHtml(us.slice(0, i + 1), i, false)}</b> ${us[i].L && us[i].H ? spellName(us[i].L, us[i].H) : ""}`;
+        `<b>${unitsHtml(us.slice(0, i + 1), i, false)}</b> ${us[i].L && us[i].sk ? us[i].L.name + " سكون" : us[i].L && us[i].H ? spellName(us[i].L, us[i].H) : ""}`;
       if (i === -1) {
         screen.seenW.add(k); b.classList.add("seen");
         const pill = $app.querySelector(".bar .pill"); if (pill) pill.textContent = screen.seenW.size + " من " + words.length;
