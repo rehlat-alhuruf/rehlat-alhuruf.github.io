@@ -1,6 +1,6 @@
 // يحفظ الموقع والأصوات والخطوط على الجهاز ليعمل دون إنترنت
 // من إنشاء م. كريم عادل اللوح
-const CACHE = "rehlat-v102", LIB = "rehlat-lib", MEDIA = "rehlat-media";
+const CACHE = "rehlat-v103", LIB = "rehlat-lib", MEDIA = "rehlat-media";
 const CORE = ["./", "index.html", "teacher.html", "about.html", "privacy.html", "parent.html", "cert.js", "intro.js", "write.js", "icons.js", "badges.js", "fx.js", "theme.css?v=60", "three3d.js", "vendor/three.min.js", "voice.js", "asr.js", "studio.html", "voices.html", "vendor/anime.umd.min.js", "config.js", "manifest.webmanifest",
   "favicon.ico", "icons/rehla-32.png", "icons/rehla.svg", "icons/rehla-192.png", "icons/rehla-512.png", "icons/rehla-touch.png", "icons/wordmark-light.svg", "icons/wordmark-dark.svg", "icons/mark-stamp.svg", "lessons-meta.js", "vendor/qrcode.js", "report.html", "audio/list.json"];
 const FONTS_CSS = "https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700;800&family=Noto+Naskh+Arabic:wght@700&display=swap";
