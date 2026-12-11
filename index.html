@@ -121,6 +121,8 @@ button:focus-visible { outline: 4px solid var(--blue); outline-offset: 3px; }
 .askic { display: inline-grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: var(--gold-soft); color: var(--green); }
 .askic .ic { width: 50px; height: 50px; }
 .l3head small .ic { width: 18px; height: 18px; }
+.spdrow { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin: -6px 4px 8px; font-size: 13px; color: #5a5d86; font-weight: 700; }
+.spd { font: inherit; font-weight: 800; font-size: 13px; padding: 5px 7px; unicode-bidi: isolate; border-radius: 999px; border: 2px solid #1b1d45; background: #fff; color: #1b1d45; cursor: pointer; direction: ltr; flex: none; }
 .pill {
   display: inline-flex; flex: none; white-space: nowrap; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px;
   background: var(--gold-soft); color: #1b1d45; font-weight: 800; font-variant-numeric: tabular-nums;
@@ -838,7 +840,7 @@ async function spellWord(w, onLetter) {
     if (tok !== spellToken) return;
     if (onLetter) onLetter(i, ls);
     await sayLetter(ls[i]);
-    await new Promise(r => setTimeout(r, 120));
+    await gap(120);
   }
   if (tok === spellToken && onLetter) onLetter(-1, ls);
 }
@@ -915,8 +917,8 @@ async function spellH(w, file, onUnit) {
     if (us[i].L && us[i].H && !(await playFile(l4File(us[i].L, us[i].H))) && tok === spellToken && us[i].L !== TAM) await sayLetter(us[i].L);
     if (tok !== spellToken) return;
     // ربط ما قُرئ بما قبله: المقاطع المسجّلة وحدها (بَ، كَ…) متتابعة: أَ ← أَكَ ← أَكَلَ
-    if (i > 0) { await new Promise(r => setTimeout(r, 200)); for (let k = 0; k <= i; k++) { if (tok !== spellToken) return; if (us[k].L && us[k].H) await playFile(l4File(us[k].L, us[k].H, true)); } }
-    await new Promise(r => setTimeout(r, 250));
+    if (i > 0) { await gap(200); for (let k = 0; k <= i; k++) { if (tok !== spellToken) return; if (us[k].L && us[k].H) await playFile(l4File(us[k].L, us[k].H, true)); } }
+    await gap(250);
   }
   if (tok === spellToken && onUnit) onUnit(-1, us);
 }
@@ -1009,6 +1011,17 @@ let P = DB.students[DB.current] || null;
 const starsFor = (score) => score >= 10 ? 3 : score >= 9 ? 2 : score >= 8 ? 1 : 0;
 
 /* ---------- audio ---------- */
+// سرعة القراءة (التهجئة وأصوات الحروف): 1 ← 1.5 ← 2، تُحفظ على الجهاز
+let SPEED = [1, 1.5, 2].includes(DB.speed) ? DB.speed : 1;
+const speedRow = () => `<div class="spdrow">سرعة الصوت <button class="spd" data-speed aria-label="سرعة الصوت">${SPEED}×</button></div>`;
+const gap = (ms) => new Promise(r => setTimeout(r, ms / SPEED));
+const rate = (a) => { try { a.defaultPlaybackRate = a.playbackRate = SPEED; a.preservesPitch = true; } catch (e) {} };
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("[data-speed]"); if (!b) return;
+  SPEED = SPEED === 1 ? 1.5 : SPEED === 1.5 ? 2 : 1; DB.speed = SPEED; save();
+  document.querySelectorAll("[data-speed]").forEach(x => x.textContent = SPEED + "×");
+  if (cur) rate(cur);
+});
 const missing = new Set();
 // قائمة الأصوات الموجودة فعلاً (audio/list.json): ملف ليس فيها لا يُطلب أبداً، فلا انتظار لرد «غير موجود» من الشبكة
 let AUDIO_LIST = null;
@@ -1031,7 +1044,7 @@ function tts(text) {
     usingTTS = true; markTTS();
     if (!("speechSynthesis" in window)) return res();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = "ar-SA"; u.rate = 0.75; if (arVoice) u.voice = arVoice;
+    u.lang = "ar-SA"; u.rate = 0.75 * SPEED; if (arVoice) u.voice = arVoice;
     let done = false; const fin = () => { if (!done) { done = true; res(); } };
     u.onend = fin; u.onerror = fin; setTimeout(fin, 3500);
     speechSynthesis.speak(u);
@@ -1041,7 +1054,7 @@ function play(file, text) {
   stopAudio();
   return new Promise(res => {
     if (noFile(file)) return tts(text).then(res);
-    const a = new Audio(audioBlobs.get(file) || file); cur = a;
+    const a = new Audio(audioBlobs.get(file) || file); cur = a; rate(a);
     let done = false;
     // أمان: إن لم يبدأ الصوت خلال 6 ثوانٍ (شبكة معلّقة) لا يبقى التطبيق منتظراً
     const t = setTimeout(() => { if (!done && a.paused) { try { a.pause(); } catch (e) {} done = true; res(); } }, 6000);
@@ -1070,7 +1083,7 @@ function playFile(file) {
   stopAudio();
   return new Promise(res => {
     if (noFile(file)) return res(false);
-    const a = fileEl; a.onended = a.onerror = a.onplaying = null; a.src = audioBlobs.get(file) || file; cur = a;
+    const a = fileEl; a.onended = a.onerror = a.onplaying = null; a.src = audioBlobs.get(file) || file; cur = a; rate(a);
     let done = false;
     const end = (ok, real) => { if (done) return; done = true; clearTimeout(t); if (!ok && real) missing.add(file); res(ok); };
     const t = setTimeout(() => { if (cur === a && a.paused) { try { a.pause(); } catch (e) {} } end(false, false); }, 6000);
@@ -2185,7 +2198,7 @@ function Stage() {
   const L = letters[screen.idx];
   const allSeen = screen.seen.size === letters.length || !!TEACHER;
   let html = bar(`المرحلة ${["الأولى","الثانية","الثالثة","الرابعة"][screen.i]}`, "lesson",
-    `<span class="pill">${screen.seen.size} من ${letters.length}</span>`);
+    `<span class="pill">${screen.seen.size} من ${letters.length}</span>`) + speedRow();
   html += hint("learn");
   if (L2S) html += `<div class="l2head ${L2S.kind}">${L2S.tag} · ${L2S.title}</div>`;
   html += `<div class="learn">
@@ -2230,7 +2243,7 @@ function Stage3() {
   const R = rows[screen.idx];
   const allSeen = screen.seen.size === rows.length || !!TEACHER;
   const head = R.t === "لا" ? "لا" : R.t;
-  let html = bar(`المرحلة ${STAGE_NAMES[screen.i]}`, "lesson", `<span class="pill">${screen.seen.size} من ${rows.length}</span>`);
+  let html = bar(`المرحلة ${STAGE_NAMES[screen.i]}`, "lesson", `<span class="pill">${screen.seen.size} من ${rows.length}</span>`) + speedRow();
   html += hint("l3learn");
   html += `<div class="learn">
     <div class="l3row">
@@ -2321,7 +2334,7 @@ function Stage4() {
   const needW = Math.min(5, words.length);
   const ready = !!TEACHER || (screen.seenL.size === L4_LETTERS.length && screen.seenW.size >= needW);
   let html = bar(`المرحلة ${STAGE_NAMES[screen.i]}: ${H.title}`, "lesson",
-    `<span class="pill">${screen.tab === "ltr" ? screen.seenL.size + " من " + L4_LETTERS.length : screen.seenW.size + " من " + words.length}</span>`);
+    `<span class="pill">${screen.tab === "ltr" ? screen.seenL.size + " من " + L4_LETTERS.length : screen.seenW.size + " من " + words.length}</span>`) + speedRow();
   html += hint(screen.tab === "ltr" ? "l4learn" : "l4words");
   html += `<div class="learn">
     <div class="l4head"><span class="l4mark">ـ${H.m}ـ</span><p>${H.note}</p></div>
@@ -2558,7 +2571,7 @@ function Read() {
   const n = CUR, items = readItems(n), done = readDone(n);
   if (screen.k == null) { const k = items.findIndex(it => done.indexOf(it.key) < 0); screen.k = k < 0 ? 0 : k; }
   const it = items[screen.k];
-  let html = bar("اقرأ أنت", "lesson", `<span class="pill">${done.filter(k => items.some(i => i.key === k)).length} من ${items.length}</span>`);
+  let html = bar("اقرأ أنت", "lesson", `<span class="pill">${done.filter(k => items.some(i => i.key === k)).length} من ${items.length}</span>`) + speedRow();
   html += `<div class="learn">
     <p class="muted rdnote">${n === 4 ? "اقرأ الكلمة بصوتك" : n === 3 ? "قل اسم الحرف الملوّن" : "قل اسم الحرف"}، وأداة التصحيح تسمعك. يمكنك أن تسمع القراءة الصحيحة أولاً.</p>
     ${readShow(it)}
