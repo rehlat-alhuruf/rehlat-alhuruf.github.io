@@ -1,8 +1,8 @@
 // يحفظ الموقع والأصوات والخطوط على الجهاز ليعمل دون إنترنت
 // من إنشاء م. كريم عادل اللوح
-const CACHE = "rehlat-v100", LIB = "rehlat-lib", MEDIA = "rehlat-media";
+const CACHE = "rehlat-v101", LIB = "rehlat-lib", MEDIA = "rehlat-media";
 const CORE = ["./", "index.html", "teacher.html", "about.html", "privacy.html", "parent.html", "cert.js", "intro.js", "write.js", "icons.js", "badges.js", "fx.js", "theme.css?v=60", "three3d.js", "vendor/three.min.js", "voice.js", "asr.js", "studio.html", "voices.html", "vendor/anime.umd.min.js", "config.js", "manifest.webmanifest",
-  "favicon.ico", "icons/rehla-32.png", "icons/rehla.svg", "icons/rehla-192.png", "icons/rehla-512.png", "icons/rehla-touch.png", "icons/wordmark-light.svg", "icons/wordmark-dark.svg", "icons/mark-stamp.svg", "lessons-meta.js", "vendor/qrcode.js", "report.html"];
+  "favicon.ico", "icons/rehla-32.png", "icons/rehla.svg", "icons/rehla-192.png", "icons/rehla-512.png", "icons/rehla-touch.png", "icons/wordmark-light.svg", "icons/wordmark-dark.svg", "icons/mark-stamp.svg", "lessons-meta.js", "vendor/qrcode.js", "report.html", "audio/list.json"];
 const FONTS_CSS = "https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700;800&family=Noto+Naskh+Arabic:wght@700&display=swap";
 
 self.addEventListener("install", e => {
@@ -34,8 +34,9 @@ function mediaSync() {
     const r = await fetch(base + "list.json", { cache: "no-cache" }); if (!r.ok) return;
     const list = await r.json(), oldR = await c.match("/__media-list"), old = oldR ? await oldR.json() : {};
     const todo = Object.keys(list).filter(k => old[k] !== list[k]);
-    for (let i = 0; i < todo.length; i += 6) {
-      await Promise.all(todo.slice(i, i + 6).map(async k => {
+    // اثنان في كل مرة، حتى لا يزاحم التحميلُ في الخلفية الأصواتَ التي يطلبها الطالب الآن
+    for (let i = 0; i < todo.length; i += 2) {
+      await Promise.all(todo.slice(i, i + 2).map(async k => {
         const res = await fetch(base + k, { cache: "no-cache" }).catch(() => null);
         if (res && res.ok) { await c.put(base + k, res); old[k] = list[k]; }
       }));
@@ -69,7 +70,7 @@ self.addEventListener("fetch", e => {
     return;
   }
   const isFont = url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
-  const fresh = !isFont && (req.mode === "navigate" || /\.(html|js|css|webmanifest)$/.test(url.pathname) || url.pathname.endsWith("/"));
+  const fresh = !isFont && (req.mode === "navigate" || /\.(html|js|css|webmanifest|json)$/.test(url.pathname) || url.pathname.endsWith("/"));
   if (fresh) {
     // الصفحات: من الشبكة أولاً حتى تصل التحديثات، ومن الذاكرة عند انقطاع الإنترنت
     const nav = req.mode === "navigate";

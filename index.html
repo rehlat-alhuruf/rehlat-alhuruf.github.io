@@ -1010,6 +1010,10 @@ const starsFor = (score) => score >= 10 ? 3 : score >= 9 ? 2 : score >= 8 ? 1 : 
 
 /* ---------- audio ---------- */
 const missing = new Set();
+// قائمة الأصوات الموجودة فعلاً (audio/list.json): ملف ليس فيها لا يُطلب أبداً، فلا انتظار لرد «غير موجود» من الشبكة
+let AUDIO_LIST = null;
+fetch("audio/list.json").then(r => r.ok ? r.json() : null).then(j => { if (j) AUDIO_LIST = j; }).catch(() => {});
+const noFile = (f) => !f || missing.has(f) || (AUDIO_LIST && f.startsWith("audio/") && !(f.slice(6) in AUDIO_LIST));
 let cur = null, usingTTS = false, arVoice = null;
 function pickVoice() {
   if (!("speechSynthesis" in window)) return;
@@ -1036,9 +1040,12 @@ function tts(text) {
 function play(file, text) {
   stopAudio();
   return new Promise(res => {
-    if (!file || missing.has(file)) return tts(text).then(res);
+    if (noFile(file)) return tts(text).then(res);
     const a = new Audio(audioBlobs.get(file) || file); cur = a;
     let done = false;
+    // أمان: إن لم يبدأ الصوت خلال 6 ثوانٍ (شبكة معلّقة) لا يبقى التطبيق منتظراً
+    const t = setTimeout(() => { if (!done && a.paused) { try { a.pause(); } catch (e) {} done = true; res(); } }, 6000);
+    a.addEventListener("playing", () => clearTimeout(t), { once: true });
     // الملف غير موجود أو تالف فقط ← صوت آلي. أما مقاطعة التشغيل (ضغط سريع على حرف آخر) أو منع المتصفح
     // فلا تُعدّ فقداناً للملف، وإلا صار الحرف بالصوت الآلي طوال الجلسة
     const fail = () => { if (done) return; done = true; missing.add(file); tts(text).then(res); };
@@ -1055,17 +1062,19 @@ const fileEl = new Audio(); fileEl.preload = "auto";
 const audioBlobs = new Map(), warming = new Set();
 function warmAudio(urls) {
   urls.forEach(u => {
-    if (!u || warming.has(u) || missing.has(u)) return; warming.add(u);
+    if (noFile(u) || warming.has(u)) return; warming.add(u);
     fetch(u).then(r => r.ok ? r.blob() : null).then(b => { if (b) audioBlobs.set(u, URL.createObjectURL(b)); }).catch(() => warming.delete(u));
   });
 }
 function playFile(file) {
   stopAudio();
   return new Promise(res => {
-    if (!file || missing.has(file)) return res(false);
-    const a = fileEl; a.onended = a.onerror = null; a.src = audioBlobs.get(file) || file; cur = a;
+    if (noFile(file)) return res(false);
+    const a = fileEl; a.onended = a.onerror = a.onplaying = null; a.src = audioBlobs.get(file) || file; cur = a;
     let done = false;
-    const end = (ok, real) => { if (done) return; done = true; if (!ok && real) missing.add(file); res(ok); };
+    const end = (ok, real) => { if (done) return; done = true; clearTimeout(t); if (!ok && real) missing.add(file); res(ok); };
+    const t = setTimeout(() => { if (cur === a && a.paused) { try { a.pause(); } catch (e) {} } end(false, false); }, 6000);
+    a.onplaying = () => clearTimeout(t);
     a.onended = () => end(true);
     // «مفقود» فقط إن لم يوجد الملف فعلاً؛ أما قطع الصوت بلمسة جديدة فليس خطأً (كان يُعلِّم الملف مفقوداً فيُستبدل بالصوت الآلي)
     a.onerror = () => end(false, cur === a && !!a.error && a.error.code === 4 && decodeURI(a.src).endsWith(file));
@@ -3067,7 +3076,7 @@ window.addEventListener("online", () => { syncDown(); loadGroups(); });
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
   // تحميل كل الأصوات في الخلفية لتعمل دون إنترنت (الجديد والمعدَّل فقط)
-  setTimeout(() => navigator.serviceWorker.ready.then(r => { const c = navigator.connection; if (r.active && !(c && c.saveData)) r.active.postMessage("media-sync"); }).catch(() => {}), 6000);
+  setTimeout(() => navigator.serviceWorker.ready.then(r => { const c = navigator.connection; if (r.active && !(c && c.saveData)) r.active.postMessage("media-sync"); }).catch(() => {}), 20000);
 }
 warmAsr();
 })();
