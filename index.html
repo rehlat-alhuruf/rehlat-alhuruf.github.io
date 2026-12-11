@@ -425,6 +425,7 @@ body.scene .result { background: #ffffffd9; border-radius: 28px; padding: 26px 1
 .tab { background: var(--card); border-radius: 14px; padding: 10px; font-weight: 800; font-size: 1.1rem; border: 3px solid transparent; box-shadow: 0 3px 0 #d5d7ee; }
 .tab.on { border-color: var(--gold); background: var(--gold-soft); }
 .sylgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px; width: 100%; }
+.sylgrid.mix3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .syl { background: var(--card); border-radius: 16px; aspect-ratio: 1 / 1; font-family: var(--f-letter); font-size: 2.4rem; line-height: 1; display: grid; place-items: center; box-shadow: 0 4px 0 #d5d7ee; border: 3px solid transparent; }
 .syl.heavy { color: var(--red); }
 .syl.seen { background: #e4f3ec; }
@@ -847,30 +848,55 @@ async function spellWord(w, onLetter) {
 
 /* ---------- الدرس الرابع: الحركات — الفتحة والكسرة والضمة (بترتيب الكتاب وفيديو السلسلة) ---------- */
 const HARAKAT = [
-  { k: "fatha", m: "َ", name: "فتحة", say: "فَتْحَة", title: "الفتحة", hamza: "أ",
+  { k: "fatha", dir: "l4/fatha", m: "َ", name: "فتحة", say: "فَتْحَة", title: "الفتحة", hamza: "أ",
     note: "الفتحة خطٌّ صغير <b>فوق</b> الحرف. نفتح بها الفم: بَ" },
-  { k: "kasra", m: "ِ", name: "كسرة", say: "كَسْرَة", title: "الكسرة", hamza: "إ",
+  { k: "kasra", dir: "l4/kasra", m: "ِ", name: "كسرة", say: "كَسْرَة", title: "الكسرة", hamza: "إ",
     note: "الكسرة خطٌّ صغير <b>تحت</b> الحرف. نخفض بها الفك: بِ" },
-  { k: "damma", m: "ُ", name: "ضمة", say: "ضَمَّة", title: "الضمة", hamza: "أ",
+  { k: "damma", dir: "l4/damma", m: "ُ", name: "ضمة", say: "ضَمَّة", title: "الضمة", hamza: "أ",
     note: "الضمة واوٌ صغيرة <b>فوق</b> الحرف. نضمّ بها الشفتين: بُ" }
 ];
+/* ---------- الدرس الخامس: التنوين (الكتاب ص 14–18). التنوين نون ساكنة زائدة تُلفظ ولا تُكتب ---------- */
+// تنوين الفتح يُرسم بعده ألف (بًا) إلا مع الهمزة والتاء المربوطة، وتُذكر الألف في التهجئة: «با ألف فتحتان بًا»
+const TANWIN = [
+  { k: "tfath", dir: "l5/fath", h: 0, m: "ً", name: "فتحتان", say: "فَتْحَتَان", title: "تنوين الفتح", hamza: "ء", alif: true,
+    note: "تنوين الفتح فتحتان <b>فوق</b> الحرف، ويُرسم بعده ألف غالباً. ننطقه فتحة ونوناً ساكنة: بًا = بَنْ" },
+  { k: "tkasr", dir: "l5/kasr", h: 1, m: "ٍ", name: "كسرتان", say: "كَسْرَتَان", title: "تنوين الكسر", hamza: "ء",
+    note: "تنوين الكسر كسرتان <b>تحت</b> الحرف. ننطقه كسرة ونوناً ساكنة: بٍ = بِنْ" },
+  { k: "tdamm", dir: "l5/damm", h: 2, m: "ٌ", name: "ضمتان", say: "ضَمَّتَان", title: "تنوين الضم", hamza: "ء",
+    note: "تنوين الضم ضمتان <b>فوق</b> الحرف. ننطقه ضمة ونوناً ساكنة: بٌ = بُنْ" }
+];
+const MIXED = { k: "tmix", title: "الأشكال الثلاثة", mixed: true,
+  note: "التنوين بأشكاله الثلاثة: بًا بٍ بٌ، ومعه الحركات الثلاث في الكلمات" };
 const TAM = { c: "ة", name: "تاء مربوطة", say: "تَاءٌ مَرْبُوطَة", id: "tam", i: 29 };
 // الهمزة أولاً كما في الكتاب، ثم الحروف من الباء إلى الياء، ثم التاء المربوطة
 const L4_LETTERS = [LETTERS[28], ...LETTERS.slice(1, 28), TAM];
-const sylOf = (L, H) => (L.c === "ء" ? H.hamza : L.c) + H.m;
+const hasAlif = (L, H) => !!H.alif && L.c !== "ء" && L !== TAM;
+const sylOf = (L, H) => (L.c === "ء" ? H.hamza : L.c) + H.m + (hasAlif(L, H) ? "ا" : "");
+// «با فتحة» ، «با ألف فتحتان»
+const spellName = (L, H) => `${L === TAM ? "تا" : L.name} ${hasAlif(L, H) ? "ألف " : ""}${H.name}`;
 // كلمات التدريب (من الكتاب ومن فيديو كل حركة)
 const L4_WORDS = [
   ["أَكَلَ","فَعَلَ","نَزَعَ","ذَهَبَ","حَسَدَ","وَجَدَ","وَهَبَ","وَلَدَ","جَعَلَ","سَبَقَ","نَظَرَ","دَخَلَ","فَرَضَ","صَدَفَ","طَرَقَ","غَلَبَ","بَسَطَ","أَخَذَ","ظَهَرَ","وَقَذَفَ"],
   ["سَمِعَ","لَبِثَ","شَهِدَ","وَسِعَ","تَجِدَ","شِيَعِ","أَذِنَ","شَرِبَ","بِيَدِكَ","كَرِهَ","عَلِمَ","نَسِيَ","سَخِطَ","غَضِبَ","سَخِرَ","رَضِيَ","بَخِلَ"],
   ["طُبِعَ","فَهُوَ","رُسُلُ","سُئِلَ","أُذُنُ","قُضِيَ","وُضِعَ","وَنُذُرِ","عُرِضَ","ضُرِبَ","قُتِلَ","خُلِقَ","وَجُمِعَ","أَعِظُكَ","صُحُفِ","ظُلِمَ","غُلِبَتِ","قُرِئَ"]
 ];
+// كلمات الدرس الخامس (الكتاب ص 14–18). تُركت الكلمات التي فيها سكون أو ألف مقصورة (سُدًى، طُوًى، نَصَرَكُمْ، وَقِهِمْ، مُسْفِرَةٌ) لدروس لاحقة
+const L5_WORDS = [
+  ["حَسَنًا","شَطَطًا","طَبَقًا","كَذِبًا","صُحُفًا","كَلِمَةً","عَجَبًا","رُسُلًا","حَسَنَةً","بَطَرًا"],
+  ["رَقَبَةٍ","هُمَزَةٍ","فَلَكٍ","كَبَدٍ","طَبَقٍ","وَسُعُرٍ","بِقَدَرٍ","شَجَرٍ","عَمَلٍ","رَجُلٍ","عَلَقَةٍ","بَلَدٍ"],
+  ["كُتُبٌ","حُمُرٌ","حَرَجٌ","غَضَبٌ","قَتَرَةٌ","رُسُلٌ","أَحَدٌ","بَشَرٌ","غُرُفٌ","حَسَنَةٌ","غَبَرَةٌ","مَرَضٌ"],
+  ["كُتِبَ","ذُكِرَ","وُجِدَ","وَرَجِلِكَ","هُزُوًا","سَلَفًا","حَرَسًا","طَمَعًا","دَأَبًا","صَعَدًا","بَرَرَةٍ","لَهَبٍ","بِأَخٍ","رَقَبَةٍ","حَسَنٍ"]
+];
+// الدرس 4 أو 5: الحركات/التنوين وكلماتها
+const MARKS = (n) => n === 5 ? [...TANWIN, MIXED] : HARAKAT;
+const WORDS_OF = (n) => n === 5 ? L5_WORDS : L4_WORDS;
 // أصوات الدرس من فيديو السلسلة (تُوضع لاحقاً، وإلى ذلك الحين: أسماء الحروف المسجّلة + صوت آلي)
 //   audio/l4/<fatha|kasra|damma>/<id>.mp3     «باء فتحة بَ»
 //   audio/l4/<fatha|kasra|damma>/<id>-s.mp3   «بَ» وحدها
 //   audio/l4/<fatha|kasra|damma>/w<رقم>.mp3   تهجئة الكلمة كاملة كما في الفيديو
-const l4File = (L, H, s) => `audio/l4/${H.k}/${L.id}${s ? "-s" : ""}.mp3`;
+const l4File = (L, H, s) => `audio/${H.dir}/${L.id}${s ? "-s" : ""}.mp3`;
 const l4L = (ch) => ch === "ة" ? TAM : L4_LETTERS.find(l => l.c === baseOf(ch)) || null;
-const hOf = (m) => HARAKAT.find(h => h.m === m) || null;
+const hOf = (m) => HARAKAT.find(h => h.m === m) || TANWIN.find(h => h.m === m) || null;
 // تقسيم الكلمة إلى مقاطع: حرف + حركته
 function unitsOf(w) {
   const out = [];
@@ -972,6 +998,7 @@ const HINTS = {
     l4haraka: "Listen: is it with Fatha (بَ), Kasra (بِ) or Damma (بُ)? Tap the one you heard.",
     l4name: "What is the name of the vowel mark on this letter?",
     l4word: "Which syllable is coloured inside the word?",
+    l5ht: "Listen: is it a short vowel (بَ) or Tanween, a vowel with an added n sound (بًا = ban)? Tap the one you heard.",
   }
 };
 
@@ -1286,9 +1313,12 @@ const LDEF = {
        stageChips: (i) => L3_PAGES[i].map(r => r.t).filter((t, k, a) => a.indexOf(t) === k).join(" "),
        stageSub: (i) => "صفحة " + (i + 3) },
   4: { stages: 3, games: [["لعبة: اسمع واختر الحركة", "listen"], ["لعبة: ما اسم الحركة؟", "tag"]],
-       stageChips: (i) => ["ب","ت","ث"].map(c => c + HARAKAT[i].m).join(" "), stageSub: (i) => HARAKAT[i].title }
+       stageChips: (i) => ["ب","ت","ث"].map(c => c + HARAKAT[i].m).join(" "), stageSub: (i) => HARAKAT[i].title },
+  5: { stages: 4, games: [["لعبة: اسمع واختر التنوين", "listen"], ["لعبة: حركة أم تنوين؟", "tag"]],
+       stageChips: (i) => i < 3 ? ["ب","ت","ث"].map(c => sylOf(byChar(c), TANWIN[i])).join(" ") : "بًا بٍ بٌ", stageSub: (i) => i < 3 ? TANWIN[i].title : MIXED.title }
 };
-const AVAILABLE = 4;            // الدروس الجاهزة حالياً
+// الدرس الخامس يظهر حين تكتمل أصواته؛ للتجربة قبل ذلك: ?l5 في الرابط
+const AVAILABLE = /[?&]l5\b/.test(location.search) ? 5 : 4;            // الدروس الجاهزة حالياً
 let CUR = 1;                     // الدرس المفتوح الآن
 const blankLP = (n) => ({ stages: Array(LDEF[n].stages).fill(false), games: [false, false], best: 0, tries: 0, passedAt: 0 });
 function LP(n, who) {
@@ -2097,7 +2127,7 @@ function Home() {
   const day = new Date().toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long" });
   html += `<div class="greet"><small>${esc(day)}</small><h1><span class="hl-in">أهلاً يا ${esc(firstWord(P.name) || P.name)}</span></h1></div>`;
   {
-    const n = curL + 1, ready = n <= AVAILABLE, GLYPH = { 1: "ا", 2: "ط", 3: "لا", 4: "بَ" };
+    const n = curL + 1, ready = n <= AVAILABLE, GLYPH = { 1: "ا", 2: "ط", 3: "لا", 4: "بَ", 5: "بًا" };
     if (n <= LESSONS.length) {
       const st = ready ? stepsOf(n) : [], done = st.filter(s => stepDone(s, n)).length;
       html += `<div class="today"><div class="trow"><span class="tglyph">${GLYPH[n] || n}</span>
@@ -2147,7 +2177,7 @@ function bottomNav(on, hasHw) {
 
 function Lesson() {
   warmAsr();
-  if (CUR === 4) warmAudio(L4_LETTERS.flatMap(l => HARAKAT.flatMap(h => [l4File(l, h), l4File(l, h, true)])));
+  if (CUR === 4 || CUR === 5) warmAudio(L4_LETTERS.flatMap(l => (CUR === 5 ? TANWIN : HARAKAT).flatMap(h => [l4File(l, h), l4File(l, h, true)])));
   const n = CUR, D = LDEF[n], L = LP(n);
   let html = bar("الدرس " + ORDINALS[n - 1] + ": " + LESSONS[n - 1], "home");
   html += teacherBanner() + hint("lesson");
@@ -2192,7 +2222,7 @@ function Lesson() {
 /* --- المرحلة: تعلّم الحروف ثم تمرين قصير --- */
 function Stage() {
   if (CUR === 3) return Stage3();
-  if (CUR === 4) return Stage4();
+  if (CUR === 4 || CUR === 5) return Stage4();
   const L2S = CUR === 2 ? L2_STAGES[screen.i] : null;
   const letters = L2S ? [...L2S.letters].map(byChar) : STAGES[screen.i];
   screen.idx = screen.idx || 0;
@@ -2326,29 +2356,32 @@ function qWordHas(r) {
     opts: shuffle([w, ...others]).map(x => opt(x, x, "word")), ans: w, cols: 3, key: `أين الحرف «${r.t}»` };
 }
 
-/* --- الدرس الرابع: شبكة المقاطع + كلمات التدريب --- */
+/* --- الدرسان الرابع والخامس: شبكة المقاطع + كلمات التدريب --- */
 function Stage4() {
-  const H = HARAKAT[screen.i], words = L4_WORDS[screen.i];
-  warmAudio(L4_LETTERS.flatMap(l => [l4File(l, H), l4File(l, H, true)]));
+  const H = MARKS(CUR)[screen.i], words = WORDS_OF(CUR)[screen.i];
+  // الخانات: حرف + حركته. المرحلة المختلطة (الدرس 5): كل حرف بأشكال التنوين الثلاثة
+  const cells = H.mixed ? L4_LETTERS.flatMap(l => TANWIN.map(t => [l, t])) : L4_LETTERS.map(l => [l, H]);
+  warmAudio(cells.flatMap(([l, h]) => [l4File(l, h), l4File(l, h, true)]));
   screen.tab = screen.tab || "ltr";
   screen.seenL = screen.seenL || new Set();
   screen.seenW = screen.seenW || new Set();
-  const needW = Math.min(5, words.length);
-  const ready = !!TEACHER || (screen.seenL.size === L4_LETTERS.length && screen.seenW.size >= needW);
+  const needW = Math.min(5, words.length), needL = H.mixed ? L4_LETTERS.length : cells.length;
+  const ready = !!TEACHER || (screen.seenL.size >= needL && screen.seenW.size >= needW);
+  const ex = cells[1];
   let html = bar(`المرحلة ${STAGE_NAMES[screen.i]}: ${H.title}`, "lesson",
-    `<span class="pill">${screen.tab === "ltr" ? screen.seenL.size + " من " + L4_LETTERS.length : screen.seenW.size + " من " + words.length}</span>`) + (screen.tab === "ltr" ? "" : speedRow());
+    `<span class="pill">${screen.tab === "ltr" ? screen.seenL.size + " من " + cells.length : screen.seenW.size + " من " + words.length}</span>`) + (screen.tab === "ltr" ? "" : speedRow());
   html += hint(screen.tab === "ltr" ? "l4learn" : "l4words");
   html += `<div class="learn">
-    <div class="l4head"><span class="l4mark">ـ${H.m}ـ</span><p>${H.note}</p></div>
+    <div class="l4head"><span class="l4mark">${H.mixed ? "ـًـٍـٌ" : "ـ" + H.m + "ـ"}</span><p>${H.note}</p></div>
     <div class="tabs" role="tablist">
-      <button role="tab" class="tab ${screen.tab === "ltr" ? "on" : ""}" data-tab="ltr" aria-selected="${screen.tab === "ltr"}">١ الحروف${screen.seenL.size === L4_LETTERS.length ? " ✓" : ""}</button>
+      <button role="tab" class="tab ${screen.tab === "ltr" ? "on" : ""}" data-tab="ltr" aria-selected="${screen.tab === "ltr"}">١ الحروف${screen.seenL.size >= needL ? " ✓" : ""}</button>
       <button role="tab" class="tab ${screen.tab === "words" ? "on" : ""}" data-tab="words" aria-selected="${screen.tab === "words"}">٢ الكلمات${screen.seenW.size >= needW ? " ✓" : ""}</button>
     </div>`;
   if (screen.tab === "ltr") {
     html += `<button class="go" id="playall">${screen.playing ? "⏹️ إيقاف" : "▶️ اسمعها كلها"}</button>
-      <p class="spell" id="spell">اضغط على المقطع لتسمعه: «با ${H.name} ${sylOf(LETTERS[1], H)}»</p>
-      <div class="sylgrid">${L4_LETTERS.map((l, k) =>
-        `<button class="syl ${isHeavy(l.c) ? "heavy" : ""} ${screen.seenL.has(k) ? "seen" : ""}" data-k="${k}" aria-label="${l.name} ${H.name}">${l === TAM ? "ـ" : ""}${sylOf(l, H)}</button>`).join("")}</div>
+      <p class="spell" id="spell">اضغط على المقطع لتسمعه: «${spellName(ex[0], ex[1])} ${sylOf(ex[0], ex[1])}»</p>
+      <div class="sylgrid ${H.mixed ? "mix3" : ""}">${cells.map(([l, h], k) =>
+        `<button class="syl ${isHeavy(l.c) ? "heavy" : ""} ${screen.seenL.has(k) ? "seen" : ""}" data-k="${k}" aria-label="${spellName(l, h)}">${l === TAM ? "ـ" : ""}${sylOf(l, h)}</button>`).join("")}</div>
       <p class="muted l4legend"><span class="hv">●</span> الحروف المفخّمة بالأحمر</p>`;
   } else {
     html += `<p class="spell" id="spell">اضغط على كلمة لتسمع تهجئتها</p>
@@ -2356,7 +2389,7 @@ function Stage4() {
         `<button class="l3word ${screen.seenW.has(k) ? "seen" : ""}" data-w="${k}">${unitsHtml(unitsOf(w), -1, true)}</button>`).join("")}</div>`;
   }
   html += ready ? `<button class="go gold" id="practice">🎯 هيا نتمرّن</button>`
-    : `<p class="muted">${screen.seenL.size < L4_LETTERS.length ? "استمع إلى كل الحروف" : "استمع إلى " + needW + " كلمات على الأقل"} ثم تظهر لك «هيا نتمرّن»</p>`;
+    : `<p class="muted">${screen.seenL.size < needL ? (H.mixed ? `استمع إلى ${needL} مقطعاً على الأقل` : "استمع إلى كل الحروف") : "استمع إلى " + needW + " كلمات على الأقل"} ثم تظهر لك «هيا نتمرّن»</p>`;
   html += `</div>`;
   $app.innerHTML = html;
 
@@ -2367,25 +2400,25 @@ function Stage4() {
     screen.seenL.add(k);
     $app.querySelectorAll(".syl").forEach(x => x.classList.toggle("now", +x.dataset.k === k));
     const b = $app.querySelector(`.syl[data-k="${k}"]`); if (b) { b.classList.add("seen"); b.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
-    const L = L4_LETTERS[k], pill = $app.querySelector(".bar .pill");
-    if (pill) pill.textContent = screen.seenL.size + " من " + L4_LETTERS.length;
-    sp.innerHTML = `<b>${sylOf(L, H)}</b> ${L.name} ${H.name} ${sylOf(L, H)}`;
+    const [L, h] = cells[k], pill = $app.querySelector(".bar .pill");
+    if (pill) pill.textContent = screen.seenL.size + " من " + cells.length;
+    sp.innerHTML = `<b>${sylOf(L, h)}</b> ${spellName(L, h)} ${sylOf(L, h)}`;
     screen.curL = k;
   };
   $app.querySelectorAll(".syl").forEach(b => b.onclick = () => {
     stopAll(); const k = +b.dataset.k; mark(k);
     const tok = spellToken;
-    sayFull(L4_LETTERS[k], H).then(() => { if (tok === spellToken && screen.name === "stage" && screen.seenL.size === L4_LETTERS.length && !$app.querySelector("#practice") && !TEACHER) render(); });
+    sayFull(cells[k][0], cells[k][1]).then(() => { if (tok === spellToken && screen.name === "stage" && screen.seenL.size >= needL && !$app.querySelector("#practice") && !TEACHER) render(); });
   });
   const pa = document.getElementById("playall");
   if (pa) pa.onclick = async () => {
     if (screen.playing) { stopAll(); return render(); }
     stopAll(); screen.playing = true; pa.textContent = "⏹️ إيقاف";
     const tok = spellToken;
-    for (let k = 0; k < L4_LETTERS.length; k++) {
+    for (let k = 0; k < cells.length; k++) {
       if (tok !== spellToken || screen.name !== "stage") return;
       mark(k);
-      await sayFull(L4_LETTERS[k], H);
+      await sayFull(cells[k][0], cells[k][1]);
       await new Promise(r => setTimeout(r, 250));
     }
     if (tok === spellToken && screen.name === "stage") { screen.playing = false; render(); }
@@ -2394,11 +2427,11 @@ function Stage4() {
     const k = +b.dataset.w, w = words[k];
     $app.querySelectorAll(".l4words .l3word").forEach(x => x.classList.toggle("on", x === b));
     const before = screen.seenW.size;
-    spellH(w, `audio/l4/${H.k}/w${k + 1}.mp3`, (i, us) => {
+    spellH(w, null, (i, us) => {
       if (screen.name !== "stage") return;
       b.innerHTML = unitsHtml(us, i, true);
       sp.innerHTML = i === -2 ? "🔊 ..." : i === -1 ? `<b>${w}</b> ✓` :
-        `<b>${unitsHtml(us.slice(0, i + 1), i, false)}</b> ${us[i].L ? us[i].L.name : ""} ${us[i].H ? us[i].H.name : ""}`;
+        `<b>${unitsHtml(us.slice(0, i + 1), i, false)}</b> ${us[i].L && us[i].H ? spellName(us[i].L, us[i].H) : ""}`;
       if (i === -1) {
         screen.seenW.add(k); b.classList.add("seen");
         const pill = $app.querySelector(".bar .pill"); if (pill) pill.textContent = screen.seenW.size + " من " + words.length;
@@ -2407,7 +2440,7 @@ function Stage4() {
     });
   });
   const pr = document.getElementById("practice");
-  if (pr) pr.onclick = () => { stopAll(); startQuiz({ title: "تمرين " + H.title, mode: "practice", back: "lesson", stage: screen.i, questions: l4Practice(screen.i) }); };
+  if (pr) pr.onclick = () => { stopAll(); startQuiz({ title: "تمرين " + H.title, mode: "practice", back: "lesson", stage: screen.i, questions: CUR === 5 ? l5Practice(screen.i) : l4Practice(screen.i) }); };
 }
 
 /* أسئلة الدرس الرابع */
@@ -2443,6 +2476,29 @@ function l4Practice(i) {
   return shuffle([...pick(L4_LETTERS.slice(0, 28), 3).map(L => qSylListen(L, H)), qHListen(randL4(), H, hs), qHName(randL4(), H)]);
 }
 
+/* أسئلة الدرس الخامس (التنوين) */
+// حركة أم تنوين؟ بَ أم بًا
+function qHorT(L, i) {
+  const H = HARAKAT[i], T = TANWIN[i], x = Math.random() < 0.5 ? H : T;
+  return { hint: "l5ht", ask: `<span class="askic">${ic("listen")}</span>`, speak: () => saySyl(L, x),
+    opts: [H, T].map(h => opt(sylOf(L, h))), ans: sylOf(L, x), cols: 2, key: `حركة أم تنوين «${sylOf(L, x)}»` };
+}
+// مقطع التنوين الملوّن داخل الكلمة: بًا أم بٍ أم بٌ؟
+function qTInWord(maxStage) {
+  const ws = L5_WORDS.slice(0, maxStage + 1).flat().filter(w => unitsOf(w).some(u => u.L && TANWIN.includes(u.H)));
+  const w = pick(ws, 1)[0], us = unitsOf(w), k = us.findIndex(u => u.L && TANWIN.includes(u.H)), u = us[k];
+  return { hint: "l4word", ask: `<div class="word-target">${unitsHtml(us, k, false).replace('class="now"', 'class="hl"')}</div>`,
+    speak: () => play("audio/prompts/colored.mp3", "مَا الْمَقْطَعُ الْمُلَوَّن؟"),
+    opts: TANWIN.map(h => opt(sylOf(u.L, h))), ans: sylOf(u.L, u.H), cols: 3 };
+}
+const randT = () => pick(TANWIN, 1)[0];
+function l5Practice(i) {
+  if (i === 3) return shuffle([...Array.from({ length: 3 }, () => qHListen(randL4(), randT(), TANWIN)), qHorT(randL4(), 0), qHorT(randL4(), pick([1, 2], 1)[0])]);
+  const T = TANWIN[i];
+  return shuffle([...pick(L4_LETTERS.slice(0, 28), 3).map(L => qSylListen(L, T)),
+    i ? qHListen(randL4(), T, TANWIN.slice(0, i + 1)) : qSylListen(randL4(), T), qHorT(randL4(), i)]);
+}
+
 // الأصوات الثانوية (audio/prompts): أسماء الدروس والمراحل والألعاب، وتعليمات الأسئلة، ورسائل النتيجة والإنجازات
 const sayP = (k) => playFile(`audio/prompts/${k}.mp3`);
 // كل الأصوات الثانوية تُحمَّل مسبقاً عند فتح الرئيسية، فتُسمع فور الضغط
@@ -2458,7 +2514,7 @@ function introFor(cfg) {
 }
 function startQuiz(cfg) { cfg.lesson = cfg.lesson || CUR; cfg.intro = cfg.intro || introFor(cfg); go("quiz", { cfg, q: 0, score: 0, firstTry: true, answers: [], answered: false }); }
 // اسم السؤال في إحصاء «أصعب الأسئلة» (يراه المعلم)
-const QKEY = { listen: "اسمع واختر", same: "طابق الشكل", shape: "الحرف الملوّن", l4listen: "اسمع المقطع", l4haraka: "اسمع الحركة", l4word: "المقطع الملوّن" };
+const QKEY = { l5ht: "حركة أم تنوين", listen: "اسمع واختر", same: "طابق الشكل", shape: "الحرف الملوّن", l4listen: "اسمع المقطع", l4haraka: "اسمع الحركة", l4word: "المقطع الملوّن" };
 /* ---------- «اقرأ أنت»: التصحيح الآلي للقراءة (asr.js، يشغّله المدير من «بنك الأصوات») ----------
    الدرس 1 و2: يرى الحرف ويقول اسمه · الدرس 3: اسم الحرف الملوّن في الكلمة · الدرس 4: يقرأ الكلمة بحركاتها */
 // أداة التصحيح محمّلة من قبل: تُجهَّز في الخلفية منذ فتح التطبيق لتكون جاهزة عند «اقرأ أنت»
@@ -2980,6 +3036,9 @@ function startGame(n, g) {
   else if (n === 4) questions = g === 0
     ? Array.from({ length: 10 }, () => qHListen(randL4(), pick(HARAKAT, 1)[0]))
     : Array.from({ length: 10 }, () => qHName(randL4(), pick(HARAKAT, 1)[0]));
+  else if (n === 5) questions = g === 0
+    ? Array.from({ length: 10 }, () => qHListen(randL4(), randT(), TANWIN))
+    : Array.from({ length: 10 }, () => qHorT(randL4(), pick([0, 1, 2], 1)[0]));
   else questions = g === 0 ? pick(L3_ROWS, 10).map(qShape) : pick(L3_ROWS, 8).map(qWordHas);
   startQuiz({ title, mode: "game", game: g, back: "lesson", lesson: n, questions });
 }
@@ -2992,6 +3051,10 @@ function startLessonTest(n) {
     ...Array.from({ length: 4 }, () => qHListen(randL4(), pick(HARAKAT, 1)[0])),
     ...Array.from({ length: 3 }, () => qHName(randL4(), pick(HARAKAT, 1)[0])),
     ...Array.from({ length: 3 }, () => qHInWord(2))]);
+  else if (n === 5) questions = shuffle([
+    ...Array.from({ length: 4 }, () => qHListen(randL4(), randT(), TANWIN)),
+    ...Array.from({ length: 3 }, () => qHorT(randL4(), pick([0, 1, 2], 1)[0])),
+    ...Array.from({ length: 3 }, () => qTInWord(3))]);
   else questions = shuffle([...pick(L3_ROWS, 6).map(qShape), ...pick(L3_ROWS, 4).map(qWordHas)]);
   questions = withRead(n, questions);
   startQuiz({ title: "اختبار الدرس " + ORDINALS[n - 1], mode: "test", back: "lesson", lesson: n, questions });
@@ -3035,7 +3098,7 @@ $app.addEventListener("click", (e) => {
     const s = stepsOf(CUR)[idx];
     if (s.kind === "stage") {
       go("stage", { i: s.i });
-      const me1 = screen, intro = [`stage${s.i + 1}`].concat(CUR === 4 ? [["h_fatha", "h_kasra", "h_damma"][s.i]] : []);
+      const me1 = screen, intro = [`stage${s.i + 1}`].concat(CUR === 4 ? [["h_fatha", "h_kasra", "h_damma"][s.i]] : CUR === 5 && s.i < 3 ? [["t_tanwin_fath", "t_tanwin_kasr", "t_tanwin_damm"][s.i]] : []);
       sayChain(intro, () => screen === me1).then(ok => { if (!ok) return;
         if (CUR === 1) sayLetter(STAGES[s.i][0]);
         if (CUR === 2) sayLetter(byChar(L2_STAGES[s.i].letters[0])); });
