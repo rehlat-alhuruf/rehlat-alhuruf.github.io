@@ -893,7 +893,8 @@ const JOIN_FILES = { "نَصَرَكُمْ": "nasarakum", "وَقِهِمْ": "w
 const joinFile = (pre) => JOIN_FILES[pre] ? `audio/l5/j/${JOIN_FILES[pre]}.mp3` : null;
 // الدرس 4 أو 5: الحركات/التنوين وكلماتها
 const MARKS = (n) => n === 5 ? [...TANWIN, MIXED] : HARAKAT;
-const WORDS_OF = (n) => n === 5 ? L5_WORDS : L4_WORDS;
+// كلمات فيها ساكن لا تُعرض حتى يُرفع تسجيل «سكون» (audio/l5/sukun.mp3)
+const WORDS_OF = (n) => n === 5 ? L5_WORDS.map(r => r.filter(w => !w.includes("\u0652") || !noFile(SUKUN_FILE))) : L4_WORDS;
 // أصوات الدرس من فيديو السلسلة (تُوضع لاحقاً، وإلى ذلك الحين: أسماء الحروف المسجّلة + صوت آلي)
 //   audio/l4/<fatha|kasra|damma>/<id>.mp3     «باء فتحة بَ»
 //   audio/l4/<fatha|kasra|damma>/<id>-s.mp3   «بَ» وحدها
@@ -1376,12 +1377,7 @@ const LDEF = {
   5: { stages: 4, games: [["لعبة: اسمع واختر التنوين", "listen"], ["لعبة: حركة أم تنوين؟", "tag"]],
        stageChips: (i) => i < 3 ? ["ب","ت","ث"].map(c => sylOf(byChar(c), TANWIN[i])).join(" ") : "بًا بٍ بٌ", stageSub: (i) => i < 3 ? TANWIN[i].title : MIXED.title }
 };
-// الدرس الخامس يظهر حين تكتمل أصواته؛ للتجربة قبل ذلك: ?l5 في الرابط
-const L5_ON = (() => { try {
-  if (/[?&]l5\b/.test(location.search)) localStorage.setItem("rehla-l5", "1");
-  return localStorage.getItem("rehla-l5") === "1" || !!sessionStorage.getItem("teacher-cred");   // المعلم يراه في «استعراض الدروس»
-} catch (e) { return false; } })();
-const AVAILABLE = L5_ON ? 5 : 4;            // الدروس الجاهزة حالياً
+const AVAILABLE = 5;            // الدروس الجاهزة حالياً
 let CUR = 1;                     // الدرس المفتوح الآن
 const blankLP = (n) => ({ stages: Array(LDEF[n].stages).fill(false), games: [false, false], best: 0, tries: 0, passedAt: 0 });
 function LP(n, who) {
@@ -2548,7 +2544,7 @@ function qHorT(L, i) {
 }
 // مقطع التنوين الملوّن داخل الكلمة: بًا أم بٍ أم بٌ؟
 function qTInWord(maxStage) {
-  const ws = L5_WORDS.slice(0, maxStage + 1).flat().filter(w => unitsOf(w).some(u => u.L && TANWIN.includes(u.H)));
+  const ws = WORDS_OF(5).slice(0, maxStage + 1).flat().filter(w => unitsOf(w).some(u => u.L && TANWIN.includes(u.H)));
   const w = pick(ws, 1)[0], us = unitsOf(w), k = us.findIndex(u => u.L && TANWIN.includes(u.H)), u = us[k];
   return { hint: "l4word", ask: `<div class="word-target">${unitsHtml(us, k, false).replace('class="now"', 'class="hl"')}</div>`,
     speak: () => play("audio/prompts/colored.mp3", "مَا الْمَقْطَعُ الْمُلَوَّن؟"),
@@ -2587,9 +2583,10 @@ const READ_SET = {
   1: () => "بتجدرسمن".split("").map(byChar),
   2: () => "خصضغطقظ".split("").map(byChar),
   3: () => ["ب", "ت", "ج", "خ", "د", "ر", "س", "م"].map(c => { const r = L3_ROWS.find(x => x.t === c); return { r, w: r.words[0] }; }),
-  4: () => ["~أَكَلَ", "~ذَهَبَ", "فَعَلَ", "وَجَدَ", "سَمِعَ", "عَلِمَ", "رُسُلُ", "قُرِئَ"]   // ~ = تهجئة خطوة خطوة
+  4: () => ["~أَكَلَ", "~ذَهَبَ", "فَعَلَ", "وَجَدَ", "سَمِعَ", "عَلِمَ", "رُسُلُ", "قُرِئَ"],   // ~ = تهجئة خطوة خطوة
+  5: () => ["~حَسَنًا", "~كُتُبٌ", "~رَجُلٍ", "طَبَقًا", "شَجَرٍ", "أَحَدٌ", "عَمَلٍ", "بَشَرٌ"]
 };
-const readItems = (n) => (READ_SET[n] ? READ_SET[n]() : []).map(x => n === 4 ? (x[0] === "~" ? { key: "sp:" + x.slice(1), word: x.slice(1), spell: true } : { key: x, word: x })
+const readItems = (n) => (READ_SET[n] ? READ_SET[n]() : []).map(x => n >= 4 ? (x[0] === "~" ? { key: "sp:" + x.slice(1), word: x.slice(1), spell: true } : { key: x, word: x })
   : n === 3 ? { key: x.r.t + ":" + x.w, L: byChar(x.r.t), r: x.r, w: x.w } : { key: x.c, L: x });
 const readDone = (n) => { if (!P || TEACHER) return (readDone.tmp = readDone.tmp || {})[n] = (readDone.tmp[n] || []); P.read = P.read || {}; return (P.read[n] = P.read[n] || []); };
 // ما يُعرض للطالب، وكيف يُسمع النموذج الصحيح
@@ -2694,7 +2691,7 @@ function Read() {
   const it = items[screen.k];
   let html = bar("اقرأ أنت", "lesson", `<span class="pill">${done.filter(k => items.some(i => i.key === k)).length} من ${items.length}</span>`) + (items.some(x => x.word) ? speedRow() : "");
   html += `<div class="learn">
-    <p class="muted rdnote">${n === 4 ? "اقرأ الكلمة بصوتك" : n === 3 ? "قل اسم الحرف الملوّن" : "قل اسم الحرف"}، وأداة التصحيح تسمعك. يمكنك أن تسمع القراءة الصحيحة أولاً.</p>
+    <p class="muted rdnote">${n >= 4 ? "اقرأ الكلمة بصوتك" : n === 3 ? "قل اسم الحرف الملوّن" : "قل اسم الحرف"}، وأداة التصحيح تسمعك. يمكنك أن تسمع القراءة الصحيحة أولاً.</p>
     ${readShow(it)}
     <div class="navrow">
       <button class="arrow" id="rprev" aria-label="السابق" ${screen.k === 0 ? "disabled" : ""}>›</button>
