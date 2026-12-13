@@ -953,62 +953,12 @@ async function spellH(w, file, onUnit) {
     // ربط ما قُرئ بما قبله: المقاطع المسجّلة وحدها (بَ، كَ…) متتابعة: أَ ← أَكَ ← أَكَلَ
     const jf = joinFile(us.slice(0, i + 1).map(x => x.s).join(""));
     if (i > 0 && jf && us[i].L) { await gap(200); if (tok !== spellToken) return; await playFile(jf, true); }
-    else if (i > 0) {
-      await gap(200); if (tok !== spellToken) return;
-      const fs = us.slice(0, i + 1).filter(u => u.L && u.H).map(u => l4File(u.L, u.H, true));
-      // المقاطع تُلصق في مقطع واحد متصل (بلا صمت بينها) فتُسمع ككلمة لا كمقاطع متقطّعة
-      const jc = await joinClip(fs);
-      if (tok !== spellToken) return;
-      if (!(jc && await playFile(jc, true))) for (const f of fs) { if (tok !== spellToken) return; await playFile(f, true); }
-    }
+    else if (i > 0) { await gap(200); for (let k = 0; k <= i; k++) { if (tok !== spellToken) return; if (us[k].L && us[k].H) await playFile(l4File(us[k].L, us[k].H, true), true); } }
     await gap(250);
   }
   if (tok === spellToken && onUnit) onUnit(-1, us);
 }
 // تلوين مقطع داخل الكلمة دون أن تنفصل الحروف: نضيف «واصلاً» غير مرئي (ZWJ) على أطراف المقطع
-// لصق ملفات المقاطع: فكّ كل ملف، قصّ الصمت من طرفيه، ثم دمجها بتداخل قصير وتحويلها إلى WAV يُشغَّل بعنصر الصوت نفسه
-const joinCache = new Map(), pcmCache = new Map();
-function decodePcm(f) {
-  if (pcmCache.has(f)) return pcmCache.get(f);
-  const pr = (async () => {
-    if (noFile(f)) return null;
-    const r = await fetch(audioBlobs.get(f) || f); if (!r.ok) return null;
-    const buf = await r.arrayBuffer();
-    const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    const ctx = new OC(1, 22050, 22050);
-    const ab = await new Promise((ok, no) => { const q = ctx.decodeAudioData(buf, ok, no); if (q && q.then) q.then(ok, no); });
-    const x = ab.getChannelData(0), sr = ab.sampleRate, w = Math.max(1, Math.round(sr * 0.01));
-    const rms = []; let mx = 0;
-    for (let i = 0; i < x.length; i += w) { let e = 0; const n = Math.min(w, x.length - i); for (let k = 0; k < n; k++) e += x[i + k] * x[i + k]; const v = Math.sqrt(e / n); rms.push(v); if (v > mx) mx = v; }
-    if (!mx) return null;
-    const th = mx * 0.06; let a = 0, b = rms.length - 1;
-    while (a < b && rms[a] < th) a++; while (b > a && rms[b] < th) b--;
-    const s0 = Math.max(0, a * w - Math.round(sr * 0.02)), s1 = Math.min(x.length, (b + 1) * w + Math.round(sr * 0.03));
-    return { sr, d: x.slice(s0, s1) };
-  })().catch(() => null);
-  pcmCache.set(f, pr); return pr;
-}
-async function joinClip(files) {
-  const key = files.join("|"); if (joinCache.has(key)) return joinCache.get(key);
-  try {
-    const ps = await Promise.all(files.map(decodePcm));
-    if (!ps.length || ps.some(p => !p) || ps.some(p => p.sr !== ps[0].sr)) return null;
-    const sr = ps[0].sr, xf = Math.round(sr * 0.02);
-    let len = 0; ps.forEach((p, i) => len += p.d.length - (i ? Math.min(xf, p.d.length) : 0));
-    const out = new Float32Array(len); let pos = 0;
-    ps.forEach((p, i) => {
-      const o = i ? Math.min(xf, p.d.length, pos) : 0; const st = pos - o;
-      for (let k = 0; k < p.d.length; k++) { const g = k < o ? k / o : 1; out[st + k] = (k < o ? out[st + k] * (1 - g) : 0) + p.d[k] * g; }
-      pos = st + p.d.length;
-    });
-    const n = pos, wav = new DataView(new ArrayBuffer(44 + n * 2)), ws = (o, t) => { for (let i = 0; i < t.length; i++) wav.setUint8(o + i, t.charCodeAt(i)); };
-    ws(0, "RIFF"); wav.setUint32(4, 36 + n * 2, true); ws(8, "WAVEfmt "); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true);
-    wav.setUint32(24, sr, true); wav.setUint32(28, sr * 2, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true); ws(36, "data"); wav.setUint32(40, n * 2, true);
-    for (let i = 0; i < n; i++) { const v = Math.max(-1, Math.min(1, out[i])); wav.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true); }
-    const url = URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
-    joinCache.set(key, url); return url;
-  } catch (e) { return null; }
-}
 const NOJOIN = "اأإآٱدذرزوؤةء";
 const joinsLeft = (u) => !!u && !NOJOIN.includes(u.s[0]);
 const unitsHtml = (us, cur, red) => us.map((u, k) => {
