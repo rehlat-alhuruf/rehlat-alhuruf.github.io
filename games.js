@@ -63,30 +63,19 @@ function race(host, o) {
   }
   function drawGate(z) {
     const R = o.rounds[r];
+    // اللوحات لها حجم أدنى يُقرأ من بعيد، ثم تكبر مع اقترابها، وتبقى فوق ممرّاتها
+    const pc = proj(0, z), u = Math.max(pc.u, C.W * .3);
     for (let i = 0; i < 3; i++) {
-      const p = proj(i - 1, z), u = p.u, w = u * .8, h = u * .62, x = p.x - w / 2, y = p.y - u * 1.05;
-      ctx.fillStyle = "#d9d4c7"; ctx.fillRect(x + w * .08, y + h, u * .05, u * .43); ctx.fillRect(x + w * .92 - u * .05, y + h, u * .05, u * .43);
+      const p = proj(i - 1, z), w = u * .8, h = u * .62, cx = C.W / 2 + (i - 1) * Math.max(Math.abs(p.x - pc.x), u * .9), x = cx - w / 2, y = p.y - u * 1.05;
+      ctx.fillStyle = "#d9d4c7"; ctx.fillRect(cx - u * .025, y + h, u * .05, Math.max(0, p.y - y - h));
       let fill = "#fffdf6", edge = ["#f08a24", "#2a5fd0", "#8e44ad"][i];
+      if (i === lane && state === "run") fill = "#fff4cc";
       if (flash && flash.lane === i) { fill = flash.ok ? "#c9f2d6" : "#ffd5d5"; edge = flash.ok ? "#17804f" : "#c23b3b"; }
       if (flash && !flash.ok && i === R.ans) { fill = "#c9f2d6"; edge = "#17804f"; }
       ctx.fillStyle = "#0002"; rr(ctx, x + u * .03, y + u * .04, w, h, u * .1); ctx.fill();
       ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = Math.max(2, u * .05); rr(ctx, x, y, w, h, u * .1); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#1b1d45"; ctx.font = `700 ${Math.round(h * .62)}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(R.opts[i], p.x, y + h * .52);
-    }
-  }
-  function drawHud() {
-    const R = o.rounds[r], hz = C.H * .34, w = Math.min(C.W * .27, 120), h = w * .72, y = hz + C.H * .03;
-    for (let i = 0; i < 3; i++) {
-      const cx = C.W * (i + .5) / 3, x = cx - w / 2;
-      let fill = "#fffdf6", edge = ["#f08a24", "#2a5fd0", "#8e44ad"][i], lw = 3;
-      if (i === lane && state === "run") { fill = "#fff4cc"; lw = 5; }
-      if (flash && flash.lane === i) { fill = flash.ok ? "#c9f2d6" : "#ffd5d5"; edge = flash.ok ? "#17804f" : "#c23b3b"; }
-      if (flash && !flash.ok && i === R.ans) { fill = "#c9f2d6"; edge = "#17804f"; }
-      ctx.fillStyle = "#0003"; rr(ctx, x + 2, y + 4, w, h, 14); ctx.fill();
-      ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = lw; rr(ctx, x, y, w, h, 14); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#1b1d45"; ctx.font = `700 ${Math.round(h * .6)}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(R.opts[i], cx, y + h * .54);
+      ctx.fillText(R.opts[i], cx, y + h * .52);
     }
   }
   function drawCar(t) {
@@ -134,7 +123,6 @@ function race(host, o) {
     trees.forEach(z => { if (!gateDrawn && gz > z) { drawGate(gz); gateDrawn = true; } drawTree(-HALF - .7, z); drawTree(HALF + .7, z); });
     if (!gateDrawn) drawGate(gz);
     drawCar(t);
-    if (state === "run" || state === "hit") drawHud();
     // نجوم الفوز
     parts = parts.filter(s => (s.l -= dt) > 0);
     parts.forEach(s => { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 500 * dt; ctx.globalAlpha = Math.min(1, s.l * 2); ctx.fillStyle = s.c;
