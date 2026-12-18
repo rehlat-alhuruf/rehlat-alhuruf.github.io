@@ -302,6 +302,15 @@ body.scene .result { background: #ffffffd9; border-radius: 28px; padding: 26px 1
 .card-letter .wrhost { display: block; width: min(60vw, 250px); aspect-ratio: 1; margin: 6px auto 0; }
 .card-letter .wrhost svg { width: 100%; height: 100%; display: block; }
 .wrbtn { margin-top: -4px; }
+.wrrow { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.wrtip { margin: 4px 0 0; color: var(--soft, #62658c); font-size: 15px; text-align: center; }
+.card-letter .wrhost.trace { width: min(78vw, 300px); }
+.wr-trace { cursor: pointer; user-select: none; -webkit-user-select: none; }
+.wr-start { animation: wrpulse 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.wr-start.wr-hint { animation: wrhint .5s ease-in-out 2; }
+@keyframes wrpulse { 50% { transform: scale(1.25); } }
+@keyframes wrhint { 50% { transform: scale(1.7); } }
+@media (prefers-reduced-motion: reduce) { .wr-start { animation: none; } }
 .card-letter .name { color: var(--red); font-size: 1.6rem; font-weight: 800; position: absolute; top: 12px; inset-inline-end: 22px; }
 .card-letter.pulse { animation: pulse .5s ease; }
 .speak {
@@ -2243,7 +2252,7 @@ function Stage() {
   html += hint("learn");
   if (L2S) html += `<div class="l2head ${L2S.kind}">${L2S.tag} · ${L2S.title}</div>`;
   html += `<div class="learn">
-    <div class="card-letter pulse ${L2S ? "k-" + L2S.kind : ""}" id="card"><span class="name">${L.name}</span>${screen.writing === screen.idx ? `<span class="wrhost" id="wrhost" aria-live="polite"></span>` : `<span class="glyph ${L2S && L2S.kind === "heavy" ? "heavy" : ""}">${L.c}</span>`}
+    <div class="card-letter pulse ${L2S ? "k-" + L2S.kind : ""}" id="card"><span class="name">${L.name}</span>${screen.writing === screen.idx ? `<span class="wrhost ${screen.wmode === "trace" ? "trace" : ""}" id="wrhost" aria-live="polite"></span>` : `<span class="glyph ${L2S && L2S.kind === "heavy" ? "heavy" : ""}">${L.c}</span>`}
       ${L2S ? `<span class="badge ${L2S.kind}">${L2S.tag}</span>` : ""}</div>
     ${L2S && L2_NOTES[L.c] ? `<p class="l2note">${L2_NOTES[L.c]}</p>` : ""}
     <div class="navrow">
@@ -2251,7 +2260,9 @@ function Stage() {
       <button class="speak" id="say" aria-label="استمع">${ic("speaker")}</button>
       <button class="arrow" id="next" aria-label="التالي" ${screen.idx === letters.length - 1 ? "disabled" : ""}>‹</button>
     </div>
-    ${window.LetterWriter ? `<button class="go small ghost wrbtn" id="write">${screen.writing === screen.idx ? ic("replay") + " اكتبه مرة أخرى" : ic("pen") + " كيف يُكتب؟"}</button>` : ""}
+    ${window.LetterWriter ? `<div class="wrrow"><button class="go small ghost wrbtn" id="write">${screen.writing === screen.idx && screen.wmode !== "trace" ? ic("replay") + " اكتبه مرة أخرى" : ic("pen") + " كيف يُكتب؟"}</button>
+      <button class="go small ghost wrbtn" id="tracebtn">${screen.writing === screen.idx && screen.wmode === "trace" ? ic("replay") + " من جديد" : ic("pen") + " اكتبه بإصبعك"}</button></div>
+      ${screen.writing === screen.idx && screen.wmode === "trace" ? `<p class="wrtip">ضع إصبعك على الدائرة الخضراء وامشِ على الخط</p>` : ""}` : ""}
     <div class="strip">${letters.map((l, k) =>
       `<button class="chip ${screen.seen.has(k) ? "seen" : ""} ${k === screen.idx ? "cur" : ""}" data-k="${k}">${l.c}</button>`).join("")}
     </div>
@@ -2262,9 +2273,17 @@ function Stage() {
   const moveTo = (k) => { sfx("step"); if (window.LetterWriter) LetterWriter.stop(); screen.writing = null; screen.idx = k; screen.seen.add(k); render(); setTimeout(() => sayLetter(letters[k]), 160); };
   // ✍️ يكتب الحرف أمام الطفل: الجسم أولاً ثم النقاط، والنقطة الصفراء رأس القلم
   const wb = document.getElementById("write");
-  if (wb) wb.onclick = () => { stopAudio(); screen.writing = screen.idx; render(); sfx("enter"); };
+  if (wb) wb.onclick = () => { stopAudio(); screen.writing = screen.idx; screen.wmode = "show"; render(); sfx("enter"); };
+  // «اكتبه بإصبعك»: الطفل يتتبّع الحرف بالترتيب، ونجمة صوتية عند كل خط وعند الإتمام
+  const tb = document.getElementById("tracebtn");
+  if (tb) tb.onclick = () => { stopAudio(); screen.writing = screen.idx; screen.wmode = "trace"; render(); sfx("enter"); };
   const host = document.getElementById("wrhost");
-  if (host) LetterWriter.play(host, L.c, { onStroke: (dot) => { if (dot) sfx("pop"); } }).catch(() => { screen.writing = null; render(); toast("تعذّر عرض الكتابة الآن"); });
+  if (host && screen.wmode === "trace") LetterWriter.trace(host, L.c, {
+    onStroke: (dot) => sfx(dot ? "pop" : "step"),
+    onMiss: () => sfx("tap"),
+    onDone: () => { sfx("win"); const tip = $app.querySelector(".wrtip"); if (tip) tip.textContent = "أحسنت! كتبت حرف " + L.name; setTimeout(() => sayLetter(L), 500); }
+  }).catch(() => { screen.writing = null; render(); toast("تعذّر عرض الكتابة الآن"); });
+  else if (host) LetterWriter.play(host, L.c, { onStroke: (dot) => { if (dot) sfx("pop"); } }).catch(() => { screen.writing = null; render(); toast("تعذّر عرض الكتابة الآن"); });
   document.getElementById("say").onclick = () => { sayLetter(L); const c = document.getElementById("card"); c.classList.remove("pulse"); void c.offsetWidth; c.classList.add("pulse"); };
   document.getElementById("next").onclick = () => moveTo(screen.idx + 1);
   document.getElementById("prev").onclick = () => moveTo(screen.idx - 1);

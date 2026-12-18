@@ -301,5 +301,70 @@ async function play(box, ch, opts) {
   return tl;
 }
 
-window.LetterWriter = { play, stop, analyze, loadAnime };
+/* ---------- «اكتبه بإصبعك»: الطفل يتتبّع الحرف خطاً خطاً بالترتيب نفسه ---------- */
+// يتقدّم الحبر فقط حين يمشي الإصبع على الخط الحالي وبالاتجاه الصحيح؛ رفع الإصبع لا يضيّع ما كُتب
+async function trace(box, ch, opts) {
+  stop(); opts = opts || {};
+  const info = await analyze(ch);
+  const id = "tm" + (++uid), list = [];
+  info.parts.forEach(p => p.strokes.forEach(st => list.push({ p, st })));
+  let mi = 0;
+  box.innerHTML = `<svg viewBox="0 0 ${S} ${S}" class="wr-svg wr-trace" role="img" aria-label="اكتب الحرف ${ch} بإصبعك">
+    <defs><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${S}" height="${S}"><rect width="${S}" height="${S}" fill="#000"/>
+      ${list.map((x, si) => x.st.chunks.map(c => `<path class="wr-m" data-s="${si}" data-f0="${c.f0}" data-f1="${c.f1}" d="${c.d}" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1" fill="none" stroke="#fff" stroke-width="${c.w}" stroke-linecap="round" stroke-linejoin="round"/>`).join("")).join("")}
+      <rect class="wr-all" width="${S}" height="${S}" fill="#fff" opacity="0"/></mask></defs>
+    <image href="${info.url}" width="${S}" height="${S}" opacity=".16"/>
+    <image href="${info.url}" width="${S}" height="${S}" mask="url(#${id})"/>
+    ${list.map((x, si) => `<path class="wr-g" data-s="${si}" d="${x.st.d}" fill="none" stroke="#7d84c9" stroke-width="3" stroke-dasharray="1 8" stroke-linecap="round" opacity="0"/>`).join("")}
+    <circle class="wr-start" r="11" fill="#2fbf71" stroke="#fff" stroke-width="3"/>
+    <circle class="wr-pen" r="8" fill="#ffd23f" stroke="#c79600" stroke-width="2" opacity="0"/></svg>`;
+  const svgEl = box.querySelector("svg"), guides = [...box.querySelectorAll(".wr-g")], masks = [...box.querySelectorAll(".wr-m")];
+  const start = box.querySelector(".wr-start"), pen = box.querySelector(".wr-pen"), all = box.querySelector(".wr-all");
+  svgEl.style.touchAction = "none";
+  // نقاط كل خط على مسافات متساوية
+  const pts = guides.map(g => { const L = g.getTotalLength(), out = []; for (let l = 0; l < L; l += 3) { const q = g.getPointAtLength(l); out.push([q.x, q.y]); }
+    const e = g.getPointAtLength(L); out.push([e.x, e.y]); return out; });
+  let cur = 0, pi = 0, down = false, done = false;
+  const TOL = 26, LOOK = 14;
+  const at = (x, y) => { const m = svgEl.getScreenCTM(); if (!m) return [x, y]; const p = new DOMPoint(x, y).matrixTransform(m.inverse()); return [p.x, p.y]; };
+  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+  const paint = () => {
+    const P = pts[cur], f = done ? 1 : pi / Math.max(1, P.length - 1);
+    masks.forEach(m => { const s = +m.dataset.s; if (s !== cur) return; const f0 = +m.dataset.f0, f1 = +m.dataset.f1;
+      const loc = Math.max(0, Math.min(1, f1 > f0 ? (f - f0) / (f1 - f0) : f >= f1 ? 1 : 0)); m.setAttribute("stroke-dashoffset", String(1 - loc)); });
+    guides.forEach((g, k) => g.setAttribute("opacity", k === cur && !done ? "1" : "0"));
+    const h = P[Math.min(pi, P.length - 1)];
+    start.setAttribute("cx", h[0]); start.setAttribute("cy", h[1]); start.style.display = done ? "none" : "";
+    pen.setAttribute("cx", h[0]); pen.setAttribute("cy", h[1]); pen.setAttribute("opacity", down && !done ? "1" : "0");
+  };
+  const finishStroke = () => {
+    masks.forEach(m => { if (+m.dataset.s === cur) m.setAttribute("stroke-dashoffset", "0"); });
+    opts.onStroke && opts.onStroke(list[cur].p.dot);
+    if (cur < list.length - 1) { cur++; pi = 0; down = false; paint(); return; }
+    done = true; down = false; all.style.transition = "opacity .4s"; all.setAttribute("opacity", "1"); paint();
+    opts.onDone && opts.onDone();
+  };
+  const move = (e) => {
+    if (!down || done) return;
+    const q = at(e.clientX, e.clientY), P = pts[cur];
+    let best = -1, bd = TOL * TOL;
+    for (let j = pi; j < Math.min(P.length, pi + LOOK); j++) { const dd = d2(q, P[j]); if (dd <= bd) { bd = dd; best = j; } }
+    if (best > pi) { pi = best; paint(); }
+    if (pi >= P.length - 2) finishStroke();
+  };
+  svgEl.addEventListener("pointerdown", (e) => {
+    if (done) return;
+    const q = at(e.clientX, e.clientY), P = pts[cur];
+    // النقطة تكفيها لمسة عليها
+    if (list[cur].p.dot && P.some(p => d2(q, p) < 30 * 30)) { e.preventDefault(); finishStroke(); return; }
+    if (d2(q, P[pi]) > 34 * 34) { start.classList.remove("wr-hint"); void start.getBBox(); start.classList.add("wr-hint"); opts.onMiss && opts.onMiss(); return; }
+    e.preventDefault(); down = true; try { svgEl.setPointerCapture(e.pointerId); } catch (x) {} paint();
+  });
+  svgEl.addEventListener("pointermove", move);
+  const up = () => { if (down) { down = false; paint(); } };
+  svgEl.addEventListener("pointerup", up); svgEl.addEventListener("pointercancel", up);
+  paint();
+}
+
+window.LetterWriter = { play, trace, stop, analyze, loadAnime };
 })();
