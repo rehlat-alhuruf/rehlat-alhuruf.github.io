@@ -20,6 +20,7 @@
 <script>document.addEventListener("DOMContentLoaded",()=>document.body.insertAdjacentHTML("beforeend",'<datalist id="sahaba"><option value="حلقة أبي بكر الصديق"><option value="حلقة عمر بن الخطاب"><option value="حلقة عثمان بن عفان"><option value="حلقة علي بن أبي طالب"><option value="حلقة طلحة بن عبيد الله"><option value="حلقة الزبير بن العوام"><option value="حلقة عبد الرحمن بن عوف"><option value="حلقة سعد بن أبي وقاص"><option value="حلقة سعيد بن زيد"><option value="حلقة أبي عبيدة بن الجراح"><option value="حلقة بلال بن رباح"><option value="حلقة مصعب بن عمير"><option value="حلقة معاذ بن جبل"><option value="حلقة أبي بن كعب"><option value="حلقة زيد بن ثابت"><option value="حلقة عبد الله بن مسعود"><option value="حلقة عبد الله بن عباس"><option value="حلقة خالد بن الوليد"><option value="حلقة حمزة بن عبد المطلب"><option value="حلقة سلمان الفارسي"><option value="حلقة أنس بن مالك"><option value="حلقة أبي هريرة"></datalist>'))</script>
 <script src="three3d.js"></script>
 <script src="write.js"></script>
+<script src="games.js"></script>
 <script src="voice.js"></script>
 <script src="asr.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -302,6 +303,12 @@ body.scene .result { background: #ffffffd9; border-radius: 28px; padding: 26px 1
 .card-letter .wrhost { display: block; width: min(60vw, 250px); aspect-ratio: 1; margin: 6px auto 0; }
 .card-letter .wrhost svg { width: 100%; height: 100%; display: block; }
 .wrbtn { margin-top: -4px; }
+.gwrap { max-width: 560px; margin: 0 auto; position: relative; }
+.gbox { border-radius: 22px; overflow: hidden; box-shadow: 0 8px 0 #0001, 0 18px 34px -16px #23266b55; background: #dff3ff; }
+.gcv { display: block; }
+.gctl { display: flex; gap: 14px; justify-content: center; align-items: center; margin-top: 12px; }
+.gendbox { position: absolute; inset: 20% 8% auto; background: #fff; border-radius: 22px; padding: 18px; text-align: center; box-shadow: 0 18px 40px -12px #23266b77; display: grid; gap: 10px; }
+.gendbox .gstars svg { width: 38px; height: 38px; }
 .wrrow { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .wrtip { margin: 4px 0 0; color: var(--soft, #62658c); font-size: 15px; text-align: center; }
 .card-letter .wrhost.trace { width: min(78vw, 300px); }
@@ -1005,6 +1012,8 @@ const HINTS = {
     listen: "Listen, then tap the letter you heard. Tap 🔊 to hear it again.",
     same: "Find the letter that looks exactly the same.",
     pop: "Pop only the balloons with the letter you hear.",
+    race: "Listen, then steer the car into the gate with that sound: tap the left, middle or right side of the road.",
+    basket: "Catch the letters of the word in order: drag the basket under the letter you hear.",
     test: "Test: 10 questions, one try each.",
     class: "Is this letter heavy (🐘) or light (🐦)? Tap 🔊 to hear it.",
     pick: "Tap the letter that matches the instruction at the top.",
@@ -1569,12 +1578,12 @@ function go(name, data, fromHistory) {
     try { history.pushState({ rh: name, l: CUR, d }, ""); } catch (e) {}
   }
   render(); window.scrollTo(0, 0);
-  if (["lesson", "stage", "quiz", "balloons", "home"].includes(name) && name !== prev) { $app.classList.remove("enter"); void $app.offsetWidth; $app.classList.add("enter"); }
+  if (["lesson", "stage", "quiz", "balloons", "race", "basket", "home"].includes(name) && name !== prev) { $app.classList.remove("enter"); void $app.offsetWidth; $app.classList.add("enter"); }
 }
 window.addEventListener("popstate", (e) => {
   const st = e.state && e.state.rh ? e.state : { rh: P ? "home" : "login", l: CUR, d: {} };
   let n = st.rh; if (st.l) CUR = st.l;
-  if (["quiz", "result", "balloons"].includes(n)) n = "lesson";
+  if (["quiz", "result", "balloons", "race", "basket"].includes(n)) n = "lesson";
   if (["home", "lesson", "stage", "cert", "achieve", "me"].includes(n) && !P) n = "login";
   go(n, st.d || {}, true);
 });
@@ -1602,8 +1611,8 @@ function mount3d() {
   });
 }
 function render() {
-  document.body.classList.toggle("scene", ["stage", "quiz", "balloons", "result"].includes(screen.name));
-  ({ login: Login, tlogin: TLogin, cert: Cert, home: Home, lesson: Lesson, stage: Stage, read: Read, quiz: Quiz, balloons: Balloons, result: Result, achieve: Achieve, me: Me })[screen.name]();
+  document.body.classList.toggle("scene", ["stage", "quiz", "balloons", "race", "basket", "result"].includes(screen.name));
+  ({ login: Login, tlogin: TLogin, cert: Cert, home: Home, lesson: Lesson, stage: Stage, read: Read, quiz: Quiz, balloons: Balloons, race: Race, basket: Basket, result: Result, achieve: Achieve, me: Me })[screen.name]();
   drawTrails();
   mount3d();
   if (["home", "me"].includes(screen.name) && !TEACHER) loadBoard();
@@ -2232,9 +2241,14 @@ function Lesson() {
       node: `<button class="tnode ${ok ? "done" : ""}" data-read="1" aria-label="اقرأ أنت">${ic("mic")}</button>`,
       label: `<button class="tlabel" data-read="1" tabindex="-1"><small>مرحلة القراءة · ${d} من ${all.length}</small><b>اقرأ أنت</b></button>` });
     if (tc >= D.stages) tc++; }
+  // الدرس الثالث: «سلة الحروف» لعبة إضافية قبل الاختبار، مفتوحة دائماً ولا تحسب في التقدّم
+  if (n === 3 && window.RehlaGames) stops.splice(stops.length - 1, 0, { cls: "", ok: false, state: "", zone: 4,
+    node: `<button class="tnode" data-basket="1" aria-label="لعبة إضافية: سلة الحروف">${ic("star")}</button>`,
+    label: `<button class="tlabel" data-basket="1" tabindex="-1"><small>لعبة إضافية</small><b>سلة الحروف</b></button>` });
   html += trailHTML(stops, tc, { sky: true, mood: "inside" });
   $app.innerHTML = html;
   $app.querySelectorAll("[data-read]").forEach(b => b.onclick = () => go("read", { k: null }));
+  $app.querySelectorAll("[data-basket]").forEach(b => b.onclick = () => startBasket());
 }
 
 /* --- المرحلة: تعلّم الحروف ثم تمرين قصير --- */
@@ -2837,6 +2851,69 @@ function finish(cfg, score, total, answers) {
   go("result", { cfg, score, total });
 }
 
+/* --- سباق البوابات (اللعبة الأولى في الدرسين 4 و5): يسمع المقطع ويوجّه السيارة إلى بوابته --- */
+function startRace(n) {
+  const hs = n === 5 ? TANWIN : HARAKAT;
+  const rounds = Array.from({ length: 10 }, () => { const L = randL4(), H = n === 5 ? randT() : pick(HARAKAT, 1)[0], order = shuffle(hs.slice());
+    return { L, H, opts: order.map(h => sylOf(L, h)), ans: order.indexOf(H) }; });
+  go("race", { n, rounds, answers: [] });
+}
+function Race() {
+  const me = screen, n = me.n, R0 = me.rounds;
+  let html = bar(LDEF[n].games[0][0].replace("لعبة: ", ""), "lesson", `<span class="pill" id="rpill">1 من ${R0.length}</span>`);
+  html += hint("race");
+  html += `<div class="gwrap"><div class="gbox" id="gbox"></div>
+    <div class="gctl" dir="ltr"><button class="arrow" id="gl" aria-label="إلى اليسار">‹</button><button class="speak" id="rep" aria-label="أعد الصوت">${ic("speaker")}</button><button class="arrow" id="gr" aria-label="إلى اليمين">›</button></div></div>`;
+  $app.innerHTML = html;
+  let cur = 0;
+  const say = () => saySyl(R0[cur].L, R0[cur].H);
+  // أول مرة: «لعبة: اسمع واختر…» ثم تعليمات الحركة، ثم تنطلق السيارة
+  const hold = sayChain([`g${n}_0`, "i_haraka"], () => screen === me);
+  const G = RehlaGames.race(document.getElementById("gbox"), {
+    rounds: R0, hold, still: () => screen === me,
+    speak: (r) => { cur = r; const p = document.getElementById("rpill"); if (p) p.textContent = `${r + 1} من ${R0.length}`; say(); },
+    onRound: (r, ok) => { const R = R0[r]; me.answers.push([`${QKEY.l4haraka} «${R.opts[R.ans]}»`, ok ? 1 : 0]);
+      if (ok) sfx("ok"); else { sfx("bad"); setTimeout(() => { if (screen === me) saySyl(R.L, R.H); }, 350); } },
+    onEnd: (score) => setTimeout(() => { if (screen === me) finish({ mode: "game", game: 0, back: "lesson", title: LDEF[n].games[0][0], lesson: n }, score, R0.length, me.answers); }, 700)
+  });
+  document.getElementById("gl").onclick = () => G.left();
+  document.getElementById("gr").onclick = () => G.right();
+  document.getElementById("rep").onclick = say;
+}
+/* --- سلة الحروف (لعبة إضافية في الدرس الثالث لا تؤثر في التقدّم): يلتقط حروف الكلمة بالترتيب --- */
+function startBasket() {
+  const cand = L3_ROWS.filter(r => r.t !== "ء").flatMap(r => r.words.map(w => ({ r, w })))
+    .filter(x => { const cs = [...x.w]; return cs.length >= 2 && cs.length <= 4 && cs.every(c => byChar(c)); });
+  const seen = new Set(), words = shuffle(cand).filter(x => !seen.has(x.w) && seen.add(x.w)).slice(0, 5).map(x => ({ r: x.r, w: x.w, letters: [...x.w] }));
+  go("basket", { words });
+}
+function Basket() {
+  const me = screen, W = me.words;
+  let html = bar("سلة الحروف", "lesson", `<span class="pill" id="bpill">1 من ${W.length}</span>`);
+  html += hint("basket");
+  html += `<div class="gwrap"><div class="gbox" id="gbox"></div>
+    <div class="gctl"><button class="speak" id="rep" aria-label="أعد الصوت">${ic("speaker")}</button></div><div id="gend"></div></div>`;
+  $app.innerHTML = html;
+  let wi = 0, next = W[0].letters[0];
+  const still = () => screen === me;
+  const sayNext = () => { if (still() && next) sayLetter(byChar(next)); };
+  const G = RehlaGames.basket(document.getElementById("gbox"), {
+    words: W, pool: LETTERS.map(l => l.c).filter(c => c !== "ء"), still,
+    onWord: (i) => { wi = i; next = W[i].letters[0]; const p = document.getElementById("bpill"); if (p) p.textContent = `${i + 1} من ${W.length}`;
+      sayL3Word(W[i].r, W[i].w).then(() => setTimeout(sayNext, 250)); },
+    onCatch: (ok, c, nx) => { next = nx;
+      if (!ok) { sfx("bad"); setTimeout(sayNext, 300); return; }
+      sfx("ok"); if (nx) setTimeout(sayNext, 250); else setTimeout(() => { if (still()) { sfx("win"); sayL3Word(W[wi].r, W[wi].w); } }, 300); },
+    onEnd: (m) => { addPoints(2); save(); const st = m <= 1 ? 3 : m <= 4 ? 2 : 1;
+      const e = document.getElementById("gend"); if (!e) return;
+      e.innerHTML = `<div class="gendbox"><div class="gstars">${ic("star").repeat(st)}</div><b>أحسنت! جمعت ${W.length} كلمات</b>
+        <div class="wrrow"><button class="go small" id="again">العب مرة أخرى</button><button class="go small ghost" data-go="lesson">رجوع إلى الدرس</button></div></div>`;
+      document.getElementById("again").onclick = () => startBasket(); }
+  });
+  document.getElementById("rep").onclick = () => { stopAudio(); sayNext(); };
+  void G;
+}
+
 /* --- لعبة البالونات --- */
 function startBalloons() {
   const rounds = pick(LETTERS, 6);
@@ -3057,6 +3134,7 @@ function startListenGame() {
 }
 function startGame(n, g) {
   if (n === 1) return g === 0 ? startListenGame() : startBalloons();
+  if ((n === 4 || n === 5) && g === 0 && window.RehlaGames) return startRace(n);
   const title = LDEF[n].games[g][0];
   let questions;
   if (n === 2) questions = g === 0
