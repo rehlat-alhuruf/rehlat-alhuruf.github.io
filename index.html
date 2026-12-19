@@ -1014,6 +1014,11 @@ const HINTS = {
     pop: "Pop only the balloons with the letter you hear.",
     race: "Listen, then steer the car into the gate with that sound: tap the left, middle or right side of the road.",
     basket: "Catch the letters of the word in order: drag the basket under the letter you hear.",
+    treasure: "Listen to the letter, then dig under the sign that shows it.",
+    balloon: "Heavy letter? Tap the top: it flies with the balloon. Light letter? Tap the bottom: it sinks with the anchor.",
+    bridge: "Build the word's bridge from right to left: tap the floating plank with the letter you hear.",
+    frog: "Listen to the sound, then tap the lily pad that shows it to make the frog jump.",
+    rocket: "Short vowel or tanween? Listen, then steer the rocket into the ring with that sound.",
     test: "Test: 10 questions, one try each.",
     class: "Is this letter heavy (🐘) or light (🐦)? Tap 🔊 to hear it.",
     pick: "Tap the letter that matches the instruction at the top.",
@@ -1578,12 +1583,12 @@ function go(name, data, fromHistory) {
     try { history.pushState({ rh: name, l: CUR, d }, ""); } catch (e) {}
   }
   render(); window.scrollTo(0, 0);
-  if (["lesson", "stage", "quiz", "balloons", "race", "basket", "home"].includes(name) && name !== prev) { $app.classList.remove("enter"); void $app.offsetWidth; $app.classList.add("enter"); }
+  if (["lesson", "stage", "quiz", "balloons", "race", "basket", "xgame", "home"].includes(name) && name !== prev) { $app.classList.remove("enter"); void $app.offsetWidth; $app.classList.add("enter"); }
 }
 window.addEventListener("popstate", (e) => {
   const st = e.state && e.state.rh ? e.state : { rh: P ? "home" : "login", l: CUR, d: {} };
   let n = st.rh; if (st.l) CUR = st.l;
-  if (["quiz", "result", "balloons", "race", "basket"].includes(n)) n = "lesson";
+  if (["quiz", "result", "balloons", "race", "basket", "xgame"].includes(n)) n = "lesson";
   if (["home", "lesson", "stage", "cert", "achieve", "me"].includes(n) && !P) n = "login";
   go(n, st.d || {}, true);
 });
@@ -1611,8 +1616,8 @@ function mount3d() {
   });
 }
 function render() {
-  document.body.classList.toggle("scene", ["stage", "quiz", "balloons", "race", "basket", "result"].includes(screen.name));
-  ({ login: Login, tlogin: TLogin, cert: Cert, home: Home, lesson: Lesson, stage: Stage, read: Read, quiz: Quiz, balloons: Balloons, race: Race, basket: Basket, result: Result, achieve: Achieve, me: Me })[screen.name]();
+  document.body.classList.toggle("scene", ["stage", "quiz", "balloons", "race", "basket", "xgame", "result"].includes(screen.name));
+  ({ login: Login, tlogin: TLogin, cert: Cert, home: Home, lesson: Lesson, stage: Stage, read: Read, quiz: Quiz, balloons: Balloons, race: Race, basket: Basket, xgame: XGame, result: Result, achieve: Achieve, me: Me })[screen.name]();
   drawTrails();
   mount3d();
   if (["home", "me"].includes(screen.name) && !TEACHER) loadBoard();
@@ -2241,14 +2246,14 @@ function Lesson() {
       node: `<button class="tnode ${ok ? "done" : ""}" data-read="1" aria-label="اقرأ أنت">${ic("mic")}</button>`,
       label: `<button class="tlabel" data-read="1" tabindex="-1"><small>مرحلة القراءة · ${d} من ${all.length}</small><b>اقرأ أنت</b></button>` });
     if (tc >= D.stages) tc++; }
-  // الدرس الثالث: «سلة الحروف» لعبة إضافية قبل الاختبار، مفتوحة دائماً ولا تحسب في التقدّم
-  if (n === 3 && window.RehlaGames) stops.splice(stops.length - 1, 0, { cls: "", ok: false, state: "", zone: 4,
-    node: `<button class="tnode" data-basket="1" aria-label="لعبة إضافية: سلة الحروف">${ic("star")}</button>`,
-    label: `<button class="tlabel" data-basket="1" tabindex="-1"><small>لعبة إضافية</small><b>سلة الحروف</b></button>` });
+  // الألعاب الإضافية قبل الاختبار: مفتوحة دائماً ولا تحسب في التقدّم
+  if (window.RehlaGames) (EXTRAS[n] || []).forEach(([k, t]) => stops.splice(stops.length - 1, 0, { cls: "", ok: false, state: "", zone: 4,
+    node: `<button class="tnode" data-xg="${k}" aria-label="لعبة إضافية: ${t}">${ic("star")}</button>`,
+    label: `<button class="tlabel" data-xg="${k}" tabindex="-1"><small>لعبة إضافية</small><b>${t}</b></button>` }));
   html += trailHTML(stops, tc, { sky: true, mood: "inside" });
   $app.innerHTML = html;
   $app.querySelectorAll("[data-read]").forEach(b => b.onclick = () => go("read", { k: null }));
-  $app.querySelectorAll("[data-basket]").forEach(b => b.onclick = () => startBasket());
+  $app.querySelectorAll("[data-xg]").forEach(b => b.onclick = () => startExtra(b.dataset.xg));
 }
 
 /* --- المرحلة: تعلّم الحروف ثم تمرين قصير --- */
@@ -2881,12 +2886,13 @@ function Race() {
   document.getElementById("rep").onclick = say;
 }
 /* --- سلة الحروف (لعبة إضافية في الدرس الثالث لا تؤثر في التقدّم): يلتقط حروف الكلمة بالترتيب --- */
-function startBasket() {
+function l3Words(k, min) {
   const cand = L3_ROWS.filter(r => r.t !== "ء").flatMap(r => r.words.map(w => ({ r, w })))
-    .filter(x => { const cs = [...x.w]; return cs.length >= 2 && cs.length <= 4 && cs.every(c => byChar(c)); });
-  const seen = new Set(), words = shuffle(cand).filter(x => !seen.has(x.w) && seen.add(x.w)).slice(0, 5).map(x => ({ r: x.r, w: x.w, letters: [...x.w] }));
-  go("basket", { words });
+    .filter(x => { const cs = [...x.w]; return cs.length >= (min || 2) && cs.length <= 4 && cs.every(c => byChar(c)); });
+  const seen = new Set();
+  return shuffle(cand).filter(x => !seen.has(x.w) && seen.add(x.w)).slice(0, k).map(x => ({ r: x.r, w: x.w, letters: [...x.w] }));
 }
+function startBasket() { go("basket", { words: l3Words(5) }); }
 function Basket() {
   const me = screen, W = me.words;
   let html = bar("سلة الحروف", "lesson", `<span class="pill" id="bpill">1 من ${W.length}</span>`);
@@ -2906,12 +2912,68 @@ function Basket() {
       sfx("ok"); if (nx) setTimeout(sayNext, 250); else setTimeout(() => { if (still()) { sfx("win"); sayL3Word(W[wi].r, W[wi].w); } }, 300); },
     onEnd: (m) => { addPoints(2); save(); const st = m <= 1 ? 3 : m <= 4 ? 2 : 1;
       const e = document.getElementById("gend"); if (!e) return;
-      e.innerHTML = `<div class="gendbox"><div class="gstars">${ic("star").repeat(st)}</div><b>أحسنت! جمعت ${W.length} كلمات</b>
-        <div class="wrrow"><button class="go small" id="again">العب مرة أخرى</button><button class="go small ghost" data-go="lesson">رجوع إلى الدرس</button></div></div>`;
-      document.getElementById("again").onclick = () => startBasket(); }
+      gameEnd(e, st, `أحسنت! جمعت ${W.length} كلمات`, startBasket); }
   });
   document.getElementById("rep").onclick = () => { stopAudio(); sayNext(); };
   void G;
+}
+
+function gameEnd(e, st, msg, again) {
+  sfx("win");
+  e.innerHTML = `<div class="gendbox"><div class="gstars">${ic("star").repeat(st)}</div><b>${msg}</b>
+    <div class="wrrow"><button class="go small" id="again">العب مرة أخرى</button><button class="go small ghost" data-go="lesson">رجوع إلى الدرس</button></div></div>`;
+  document.getElementById("again").onclick = again;
+}
+/* --- الألعاب الإضافية لكل درس (games.js): لا تُحسب في التقدّم --- */
+const EXTRAS = { 1: [["treasure", "جزيرة الكنوز"]], 2: [["balloon", "المنطاد والمرساة"]], 3: [["basket", "سلة الحروف"], ["bridge", "جسر الكلمة"]],
+  4: [["frog", "قفزة الضفدع"]], 5: [["rocket", "الصاروخ"]] };
+const xTitle = (k) => Object.values(EXTRAS).flat().find(x => x[0] === k)[1];
+function startExtra(kind) {
+  if (kind === "basket") return startBasket();
+  const ten = (f) => Array.from({ length: 10 }, f);
+  const data = {
+    treasure: () => pick(LETTERS, 8).map(L => { const o = shuffle([L, ...distractors(L, 3)]); return { L, opts: o.map(x => x.c), ans: o.indexOf(L) }; }),
+    balloon: () => shuffle([...pick([...HEAVY], 5), ...pick([..."ءبتثجحدذزسشعفكمنهوي"], 5)]).map(c => ({ c, heavy: isHeavy(c), L: byChar(c) })),
+    bridge: () => l3Words(5, 3),
+    frog: () => ten(() => { const L = randL4(), o = shuffle(HARAKAT.slice()), H = pick(o, 1)[0]; return { L, H, opts: o.map(h => sylOf(L, h)), ans: o.indexOf(H) }; }),
+    rocket: () => ten(() => { const L = randL4(), i = Math.floor(Math.random() * 3), o = shuffle([HARAKAT[i], TANWIN[i]]), H = pick(o, 1)[0]; return { L, H, opts: o.map(h => sylOf(L, h)), ans: o.indexOf(H) }; })
+  }[kind]();
+  go("xgame", { kind, data });
+}
+function XGame() {
+  const me = screen, K = me.kind, D = me.data, N = D.length, still = () => screen === me;
+  const ctl = K === "rocket" ? `<button class="arrow" id="gl" aria-label="إلى اليسار">‹</button>SPK<button class="arrow" id="gr" aria-label="إلى اليمين">›</button>`
+    : K === "balloon" ? `<button class="go small ghost" id="gr">مرقّق ↓</button>SPK<button class="go small" id="gl">مفخّم ↑</button>` : "SPK";
+  $app.innerHTML = bar(xTitle(K), "lesson") + hint(K) + `<div class="gwrap"><div class="gbox" id="gbox"></div>
+    <div class="gctl" dir="ltr">${ctl.replace("SPK", `<button class="speak" id="rep" aria-label="أعد الصوت">${ic("speaker")}</button>`)}</div><div id="gend"></div></div>`;
+  const box = document.getElementById("gbox"), endBox = () => document.getElementById("gend");
+  const done = (st, msg) => { addPoints(2); save(); const e = endBox(); if (e && still()) gameEnd(e, st, msg, () => startExtra(K)); };
+  let say = () => {}, G;
+  if (K === "bridge") {
+    let wi = 0, next = D[0].letters[0];
+    const sayNext = () => { if (still() && next) sayLetter(byChar(next)); };
+    say = () => { stopAudio(); sayNext(); };
+    G = RehlaGames.bridge(box, { words: D, pool: LETTERS.map(l => l.c).filter(c => c !== "ء"), still,
+      onWord: (i) => { wi = i; next = D[i].letters[0]; sayL3Word(D[i].r, D[i].w).then(() => setTimeout(sayNext, 250)); },
+      onPlace: (ok, c, nx) => { next = nx; if (!ok) { sfx("bad"); setTimeout(sayNext, 300); return; }
+        sfx("ok"); if (nx) setTimeout(sayNext, 250); else setTimeout(() => { if (still()) sayL3Word(D[wi].r, D[wi].w); }, 900); },
+      onEnd: (m) => done(m <= 1 ? 3 : m <= 4 ? 2 : 1, `أحسنت! بنيت ${N} جسور`) });
+  } else {
+    let cur = 0;
+    const syl = K === "frog" || K === "rocket";
+    say = () => { const R = D[cur]; return syl ? saySyl(R.L, R.H) : sayLetter(R.L); };
+    const hold = K === "treasure" ? sayChain(["listen"], still) : syl ? sayChain(["i_syl"], still) : null;
+    G = RehlaGames[K](box, { rounds: D, hold, still,
+      speak: (r) => { cur = r; say(); },
+      onRound: (r, ok) => { sfx(ok ? "ok" : "bad");
+        if (K === "balloon") setTimeout(() => { if (still()) sayP(D[r].heavy ? "w_heavy" : "w_light"); }, 300);
+        else if (!ok) setTimeout(() => { if (still()) say(); }, 400); },
+      onEnd: (s) => setTimeout(() => done(s >= N - 1 ? 3 : s >= N * .6 ? 2 : 1, `أحسنت! ${s} من ${N}`), 600) });
+    const l = document.getElementById("gl"), rt = document.getElementById("gr");
+    if (K === "rocket") { l.onclick = () => G.left(); rt.onclick = () => G.right(); }
+    if (K === "balloon") { l.onclick = () => G.up(); rt.onclick = () => G.down(); }
+  }
+  document.getElementById("rep").onclick = say;
 }
 
 /* --- لعبة البالونات --- */
