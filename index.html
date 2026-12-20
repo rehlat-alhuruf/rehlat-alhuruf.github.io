@@ -11,6 +11,16 @@
 <link rel="icon" href="icons/rehla-32.png" type="image/png" sizes="32x32">
 <link rel="icon" href="icons/rehla.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/rehla-touch.png">
+<script>
+/* الزائر الجديد يُحوَّل إلى صفحة التعريف قبل تحميل ملفات التطبيق (نفس شرط آخر الصفحة)،
+   فلا تُحمَّل مئات الكيلوبايتات ثم تُترك، وهذا مهم على الإنترنت البطيء */
+(function () { try {
+  if (location.hash || /[?&]app\b/.test(location.search) || sessionStorage.getItem("rehla-session") || sessionStorage.getItem("rehla-landed")) return;
+  var s = JSON.parse(localStorage.getItem("rehlat-al-huruf-v2") || "null") || {}, st = s.students || {};
+  if (s.teacher || Object.keys(st).some(function (k) { return st[k] && !st[k].temp; })) return;
+  sessionStorage.setItem("rehla-landed", "1"); location.replace("about.html");
+} catch (e) {} })();
+</script>
 <script src="config.js"></script>
 <script src="cert.js"></script>
 <script src="intro.js"></script>
@@ -25,7 +35,8 @@
 <script src="asr.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Lalezar&family=Noto+Naskh+Arabic:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Lalezar&family=Noto+Naskh+Arabic:wght@700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Lalezar&family=Noto+Naskh+Arabic:wght@700&display=swap"></noscript>
 <style>
 /* Layout: one-screen app, a single centered column (max 560px) — map → lesson → stage/game/test */
 :root {
@@ -1445,11 +1456,11 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 async function api(params) {
   if (!CFG.backendUrl) throw new Error("no_backend");
   const u = CFG.backendUrl + (CFG.backendUrl.includes("?") ? "&" : "?") + new URLSearchParams(params).toString();
-  const r = await fetch(u, { cache: "no-store" });
+  const r = await netFetch(u, { cache: "no-store" });
   return r.json();
 }
 async function postApi(body) {
-  const r = await fetch(CFG.backendUrl, { method: "POST", body: JSON.stringify(body) });
+  const r = await netFetch(CFG.backendUrl, { method: "POST", body: JSON.stringify(body) });
   return r.json();
 }
 /* يحجز اسم مستخدم فريداً في السجل. إن كان مأخوذاً يُعطى أقرب اسم متاح (أحمد2) */
@@ -1830,7 +1841,7 @@ function TLogin() {
     if (CFG.backendUrl && navigator.onLine) {
       showErr("⏳ جارٍ التحقق...");
       try {
-        const r = await fetch(CFG.backendUrl, { method: "POST", body: JSON.stringify({ action: "verify", user, pass }) });
+        const r = await netFetch(CFG.backendUrl, { method: "POST", body: JSON.stringify({ action: "verify", user, pass }) }, 15000);
         const j = await r.json();
         if (j.ok) return enter(j.me.name);
         return showErr("اسم المستخدم أو كلمة المرور غير صحيحة.");
@@ -1861,7 +1872,7 @@ async function autoTeacher() {
   if (DB.teacher && DB.teacher.user === c.user && DB.teacher.h === h) return enter(DB.teacher.name);
   if (!CFG.backendUrl || !navigator.onLine) return false;
   try {
-    const r = await fetch(CFG.backendUrl, { method: "POST", body: JSON.stringify({ action: "verify", user: c.user, pass: c.pass }) });
+    const r = await netFetch(CFG.backendUrl, { method: "POST", body: JSON.stringify({ action: "verify", user: c.user, pass: c.pass }) }, 15000);
     const j = await r.json();
     if (j.ok) return enter(j.me.name);
   } catch (e) {}
@@ -2067,7 +2078,7 @@ async function loadBoard() {
   if (!CFG.backendUrl || TEACHER || !P || !P.group || Date.now() - boardAt < 120000) return;
   boardAt = Date.now();
   try {
-    const r = await fetch(CFG.backendUrl + "?action=board&sid=" + encodeURIComponent(P.id)), j = await r.json();
+    const r = await netFetch(CFG.backendUrl + "?action=board&sid=" + encodeURIComponent(P.id)), j = await r.json();
     if (!j || !j.rows) return;
     DB.board = DB.board || {}; DB.board[P.id] = j;
     if (j.lastRank >= 1 && j.lastRank <= 3 && j.lastWeek) {
@@ -3321,9 +3332,14 @@ flush().then(() => { purgeTemp(); if (screen.name === "login") render(); if (P &
 window.addEventListener("online", () => { syncDown(); loadGroups(); });
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  navigator.serviceWorker.register("sw.js").catch(() => {});
-  // تحميل كل الأصوات في الخلفية لتعمل دون إنترنت (الجديد والمعدَّل فقط)
-  setTimeout(() => navigator.serviceWorker.ready.then(r => { const c = navigator.connection; if (r.active && !(c && c.saveData)) r.active.postMessage("media-sync"); }).catch(() => {}), 20000);
+  // يُسجَّل بعد اكتمال تحميل الصفحة: على الإنترنت البطيء لا يزاحم حفظُ الملفات للعمل دون إنترنت فتحَ الصفحة أول مرة
+  // (أو بعد 10 ثوانٍ إن علق تحميل شيء خارجي كالخطوط)
+  let swDone = false; const regSW = () => { if (swDone) return; swDone = true; navigator.serviceWorker.register("sw.js").catch(() => {}); };
+  if (document.readyState === "complete") regSW(); else { addEventListener("load", regSW, { once: true }); setTimeout(regSW, 10000); }
+  // تحميل كل الأصوات في الخلفية لتعمل دون إنترنت (الجديد والمعدَّل فقط).
+  // لا يبدأ على الشبكات البطيئة جداً (2G) أو مع توفير البيانات، فأصوات الدرس المفتوح تُجلب عند فتحه على أي حال
+  const slowNet = () => { const c = navigator.connection; return !!(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ""))); };
+  setTimeout(() => navigator.serviceWorker.ready.then(r => { if (r.active && !slowNet()) r.active.postMessage("media-sync"); }).catch(() => {}), 20000);
 }
 warmAsr();
 })();

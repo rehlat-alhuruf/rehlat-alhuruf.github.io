@@ -14,3 +14,13 @@ window.QAIDA_CONFIG = {
     teacherSignature: ""     // صورة توقيع موحّد للمعلمين (اختياري)
   }
 };
+
+// الإنترنت الضعيف: طلب السجل لا يبقى معلّقاً إلى ما لا نهاية. بعد المهلة يُلغى فيظهر للمستخدم أنه تعذّر الاتصال
+// (أو يُستعمل المحفوظ على الجهاز) بدل أن تبقى الشاشة على «جارٍ...»
+window.netFetch = function (url, opts, ms) {
+  opts = Object.assign({}, opts || {});
+  if (typeof AbortController === "undefined") return fetch(url, opts);
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms || 30000);
+  opts.signal = ac.signal;
+  return fetch(url, opts).then(r => { clearTimeout(t); return r; }, e => { clearTimeout(t); throw e; });
+};

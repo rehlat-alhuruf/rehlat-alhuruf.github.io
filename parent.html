@@ -15,7 +15,8 @@
 <script src="lessons-meta.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Lalezar&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Lalezar&family=Noto+Naskh+Arabic:wght@700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Lalezar&family=Noto+Naskh+Arabic:wght@700&display=swap"></noscript>
 <style>
 /* صفحة وليّ الأمر — عمود واحد للجوال: الترحيب ← الإشعارات ← بطاقة لكل ابن ← إضافة ابن ← الإعدادات */
 :root {
@@ -132,7 +133,7 @@ const S = { mode: "login", email: "", login: "", msg: "", err: "", data: null, a
 if (/^#(signup|forgot)$/.test(location.hash)) S.mode = location.hash.slice(1);
 
 async function post(body) {
-  try { const r = await fetch(CFG.backendUrl, { method: "POST", body: JSON.stringify(body) }); return await r.json(); }
+  try { const r = await netFetch(CFG.backendUrl, { method: "POST", body: JSON.stringify(body) }); return await r.json(); }
   catch (e) { return { error: "network" }; }
 }
 const pub = (action, extra) => post(Object.assign({}, extra || {}, { action }));

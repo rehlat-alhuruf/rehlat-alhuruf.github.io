@@ -14,7 +14,8 @@
 <script src="lessons-meta.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Lalezar&family=Noto+Naskh+Arabic:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Lalezar&family=Noto+Naskh+Arabic:wght@700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Lalezar&family=Noto+Naskh+Arabic:wght@700&display=swap"></noscript>
 <style>
 /* تقرير ولي الأمر — عمود واحد للجوال: البطاقة الرئيسية ← ما يحتاجه الآن ← الدروس ← آخر النشاط */
 :root {
@@ -115,7 +116,7 @@ async function load() {
   if (!CFG.backendUrl) return fail("لم يُربط الموقع بسجل المعلم.");
   let j;
   try {
-    const r = await fetch(CFG.backendUrl + "?action=report&k=" + encodeURIComponent(key), { cache: "no-store" });
+    const r = await netFetch(CFG.backendUrl + "?action=report&k=" + encodeURIComponent(key), { cache: "no-store" });
     j = await r.json();
   } catch (e) { return fail(navigator.onLine ? "تعذّر الاتصال بالسجل. حاول بعد قليل." : "أنت غير متصل بالإنترنت."); }
   if (!j.student) return fail("الرابط غير صحيح، أو جدّده المعلم. اطلب رابطاً جديداً من المعلم.");

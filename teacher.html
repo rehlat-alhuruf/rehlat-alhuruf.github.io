@@ -15,7 +15,8 @@
 <link rel="icon" href="icons/rehla.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Lalezar&family=Noto+Naskh+Arabic:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Lalezar&family=Noto+Naskh+Arabic:wght@700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Lalezar&family=Noto+Naskh+Arabic:wght@700&display=swap"></noscript>
 <style>
 /* Layout: header + tabs; each tab is a stack of panels (summary → form → list → detail) */
 :root {
@@ -294,13 +295,13 @@ function certChips(s) {
 async function call(action, extra) {
   if (!navigator.onLine && action !== "data") return { error: "offline" };
   try {
-    const r = await fetch(CFG.backendUrl, { method: "POST", body: JSON.stringify(Object.assign({}, extra || {}, { action, user: cred.user, pass: cred.pass })) });
+    const r = await netFetch(CFG.backendUrl, { method: "POST", body: JSON.stringify(Object.assign({}, extra || {}, { action, user: cred.user, pass: cred.pass })) });
     return await r.json();
   } catch (e) { return { error: "network" }; }
 }
 // أوامر عامة بلا دخول (التسجيل، استعادة كلمة المرور)
 async function pub(action, extra) {
-  try { const r = await fetch(CFG.backendUrl, { method: "POST", body: JSON.stringify(Object.assign({}, extra || {}, { action })) }); return await r.json(); }
+  try { const r = await netFetch(CFG.backendUrl, { method: "POST", body: JSON.stringify(Object.assign({}, extra || {}, { action })) }); return await r.json(); }
   catch (e) { return { error: "network" }; }
 }
 function flash(id, text, good) { const el = $(id); if (el) { el.className = good ? "ok msg" : "err msg"; el.textContent = text || ""; } }
